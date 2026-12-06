@@ -117,12 +117,13 @@ class ReminderReceiver : BroadcastReceiver() {
         val repo = RemindersRepository(context)
         val reminder = repo.getAllReminders().find { it.id == reminderId }
         if (reminder != null && reminder.isRecurring) {
+            val today = java.time.LocalDate.now()
             val (nextDate, nextTrigger) = when (reminder.eventCategory.uppercase()) {
                 "TAMIL_FESTIVAL" -> {
                     if (reminder.eventTitle.contains("1st of Every Tamil Month")) {
-                        var found = reminder.eventDate.plusDays(1)
+                        var found = today.plusDays(1)
                         for (i in 0..35) {
-                            val testDate = reminder.eventDate.plusDays(1 + i.toLong())
+                            val testDate = today.plusDays(1 + i.toLong())
                             try {
                                 if (com.suresh.sacredtimeline.logic.TamilCalendarUtils.getTamilDate(testDate).day == 1) {
                                     found = testDate
@@ -130,21 +131,21 @@ class ReminderReceiver : BroadcastReceiver() {
                                 }
                             } catch (_: Exception) {}
                         }
-                        val daysDiff = java.time.temporal.ChronoUnit.DAYS.between(reminder.eventDate, found)
+                        val daysDiff = java.time.temporal.ChronoUnit.DAYS.between(reminder.eventDate, found).coerceAtLeast(1)
                         Pair(found, reminder.triggerTime.plusSeconds(daysDiff * 86400L))
                     } else {
-                        val nextYrDate = reminder.eventDate.plusYears(1)
+                        val nextYrDate = today.plusYears(1)
                         Pair(nextYrDate, reminder.triggerTime.plusSeconds(365 * 86400L))
                     }
                 }
                 "CUSTOM" -> {
-                    val nextYrDate = reminder.eventDate.plusYears(1)
+                    val nextYrDate = today.plusYears(1)
                     Pair(nextYrDate, reminder.triggerTime.plusSeconds(365 * 86400L))
                 }
                 "TITHI" -> {
-                    var foundDate = reminder.eventDate.plusDays(29)
-                    for (i in 10..35) {
-                        val testDate = reminder.eventDate.plusDays(i.toLong())
+                    var foundDate = today.plusDays(1)
+                    for (i in 1..40) {
+                        val testDate = today.plusDays(i.toLong())
                         try {
                             val lunarInfo = com.suresh.sacredtimeline.logic.LunarCalendarUtils.getLunarDayInfo(testDate)
                             if (lunarInfo.tithis.any { context.getString(it.resId).equals(reminder.eventTitle, ignoreCase = true) || reminder.eventTitle.contains(context.getString(it.resId), ignoreCase = true) }) {
@@ -157,9 +158,9 @@ class ReminderReceiver : BroadcastReceiver() {
                     Pair(foundDate, reminder.triggerTime.plusSeconds(daysDiff * 86400L))
                 }
                 "NAKSHATRA" -> {
-                    var foundDate = reminder.eventDate.plusDays(27)
-                    for (i in 24..32) {
-                        val testDate = reminder.eventDate.plusDays(i.toLong())
+                    var foundDate = today.plusDays(1)
+                    for (i in 1..35) {
+                        val testDate = today.plusDays(i.toLong())
                         try {
                             val lunarInfo = com.suresh.sacredtimeline.logic.LunarCalendarUtils.getLunarDayInfo(testDate)
                             if (lunarInfo.nakshatras.any { context.getString(it.resId).equals(reminder.eventTitle, ignoreCase = true) || reminder.eventTitle.contains(context.getString(it.resId), ignoreCase = true) }) {
@@ -172,9 +173,9 @@ class ReminderReceiver : BroadcastReceiver() {
                     Pair(foundDate, reminder.triggerTime.plusSeconds(daysDiff * 86400L))
                 }
                 "CHANDRASHTAMAM" -> {
-                    var foundDate = reminder.eventDate.plusDays(27)
-                    for (i in 24..32) {
-                        val testDate = reminder.eventDate.plusDays(i.toLong())
+                    var foundDate = today.plusDays(1)
+                    for (i in 1..35) {
+                        val testDate = today.plusDays(i.toLong())
                         try {
                             com.suresh.sacredtimeline.logic.LunarCalendarUtils.getMoonRasiInfo(testDate)
                             if (reminder.eventTitle.contains("Chandrashtamam", ignoreCase = true)) {
@@ -187,7 +188,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     Pair(foundDate, reminder.triggerTime.plusSeconds(daysDiff * 86400L))
                 }
                 else -> {
-                    Pair(reminder.eventDate.plusDays(1), reminder.triggerTime.plusSeconds(86400L))
+                    Pair(today.plusDays(1), reminder.triggerTime.plusSeconds(86400L))
                 }
             }
             val nextReminder = reminder.copy(
