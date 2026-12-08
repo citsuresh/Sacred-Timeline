@@ -171,7 +171,11 @@ fun VedicZodiacWheelCanvas(
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                drawVedicZodiacWheel(context, textMeasurer, planetaryPositions, planetDegrees, isDark)
+                drawVedicZodiacWheel(
+                    context, textMeasurer, planetaryPositions, planetDegrees, isDark,
+                    sunSidereal, moonSidereal, marsSidereal, jupiterSidereal, saturnSidereal,
+                    rahuSidereal, ketuSidereal, mercurySidereal, venusSidereal
+                )
             }
         }
 
@@ -201,7 +205,7 @@ fun VedicZodiacWheelCanvas(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "${p.name} (${String.format("%.1f", p.siderealDeg)}°)",
+                            text = "${p.name} (${String.format(java.util.Locale.US, "%.1f", p.siderealDeg)}°)",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isDark) Color.White else Color.Black
@@ -223,7 +227,16 @@ private fun DrawScope.drawVedicZodiacWheel(
     textMeasurer: androidx.compose.ui.text.TextMeasurer,
     planetaryPositions: Map<String, Int>,
     planetDegrees: Map<String, Double>,
-    isDark: Boolean
+    isDark: Boolean,
+    sunSidereal: Double,
+    moonSidereal: Double,
+    marsSidereal: Double,
+    jupiterSidereal: Double,
+    saturnSidereal: Double,
+    rahuSidereal: Double,
+    ketuSidereal: Double,
+    mercurySidereal: Double,
+    venusSidereal: Double
 ) {
     val center = Offset(size.width / 2f, size.height / 2f)
     val maxRadius = size.minDimension * 0.49f
@@ -425,7 +438,7 @@ private fun DrawScope.drawVedicZodiacWheel(
             )
         }
 
-        val lordColor = if (gandantaIndices.contains(i)) (if (isDark) Color(0xFF90CAF9) else Color(0xFF1976D2)) else Color(0xFFEF5350)
+        val lordColor = if (gandantaIndices.contains(i)) Color(0xFFEF5350) else (if (isDark) Color(0xFF90CAF9) else Color(0xFF1976D2))
         val lordRadius = (rLord + rPad) / 2f
         drawClockwiseCurvedText(
             text = nakshatraLords[i],
@@ -472,39 +485,11 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
-    // Determine planet positions: use birth profile planetDegrees if available, otherwise calculate Gochara for today
-    val sunSidereal: Double
-    val moonSidereal: Double
-    val marsSidereal: Double
-    val jupiterSidereal: Double
-    val saturnSidereal: Double
-    val rahuSidereal: Double
-    val ketuSidereal: Double
-
-    if (planetDegrees.isNotEmpty() && planetDegrees.containsKey("Sun")) {
-        sunSidereal = planetDegrees["Sun"] ?: 0.0
-        moonSidereal = planetDegrees["Moon"] ?: 0.0
-        marsSidereal = planetDegrees["Mars"] ?: 0.0
-        jupiterSidereal = planetDegrees["Jupiter"] ?: 0.0
-        saturnSidereal = planetDegrees["Saturn"] ?: 0.0
-        rahuSidereal = planetDegrees["Rahu"] ?: 0.0
-        ketuSidereal = planetDegrees["Ketu"] ?: 0.0
-    } else {
-        sunSidereal = 245.0
-        moonSidereal = 50.0
-        marsSidereal = 75.0
-        jupiterSidereal = 110.0
-        saturnSidereal = 355.0
-        rahuSidereal = 10.0
-        ketuSidereal = 190.0
-    }
-
-    val mercurySidereal = if (planetDegrees.containsKey("Mercury")) planetDegrees["Mercury"] ?: ((sunSidereal + 18.0) % 360.0) else ((sunSidereal + 18.0) % 360.0)
-    val venusSidereal = if (planetDegrees.containsKey("Venus")) planetDegrees["Venus"] ?: ((sunSidereal - 32.0 + 360.0) % 360.0) else ((sunSidereal - 32.0 + 360.0) % 360.0)
-
+    // Standardized Uniform Planet Diameter (30dp for all planet orb graphics)
     val uniformPlanetSize = 30.dp.toPx()
     val earthSizePx = 28.dp.toPx()
 
+    // Helper to get CLOCKWISE position from sidereal degree starting from top North (0°)
     fun getPlanetPos(sidereal: Double, orbitRadius: Float): Offset {
         val rad = Math.toRadians(sidereal - 90.0)
         return Offset(
@@ -513,7 +498,19 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
-    val drawPlanetOrbWithLabel: (Int, String, Offset) -> Unit = { drawableRes, planetKey, pos ->
+    // Helper to derive sidereal degree from pos
+    fun posToSidereal(pos: Offset): Double {
+        val dx = pos.x - center.x
+        val dy = pos.y - center.y
+        val angleRad = Math.atan2(dy.toDouble(), dx.toDouble())
+        var deg = Math.toDegrees(angleRad) + 90.0
+        if (deg < 0.0) deg += 360.0
+        return deg
+    }
+
+    // Helper to draw planet orb + localized name text concentrically curved along arc at exact sidereal position
+    val drawPlanetOrbWithLabel: (Int, String, Double, Offset) -> Unit = { drawableRes, planetKey, siderealDeg, pos ->
+        // 1. Draw planet orb bitmap at pos
         val bitmap = BitmapFactory.decodeResource(context.resources, drawableRes)
         if (bitmap != null) {
             val srcRect = Rect(0, 0, bitmap.width, bitmap.height)
@@ -526,36 +523,42 @@ private fun DrawScope.drawVedicZodiacWheel(
             drawContext.canvas.nativeCanvas.drawBitmap(bitmap, srcRect, dstRect, null)
         }
 
+        // 2. Draw localized name text concentrically curved along arc at exact sidereal position
         val planetLocalizedName = context.getString(Metadata.getPlanetNameRes(planetKey))
-        val nativeCanvas = drawContext.canvas.nativeCanvas
-        val paint = Paint().apply {
-            color = textColor.toArgb()
-            textSize = 5.sp.toPx()
-            isAntiAlias = true
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
+        val dx = pos.x - center.x
+        val dy = pos.y - center.y
+        val dist = kotlin.math.sqrt(dx * dx + dy * dy)
 
-        nativeCanvas.drawText(
-            planetLocalizedName,
-            pos.x,
-            pos.y + (uniformPlanetSize / 2f) + 9f,
-            paint
+        val sweep = 16f
+        val startAngle = siderealDeg.toFloat() - (sweep / 2f)
+
+        drawClockwiseCurvedText(
+            text = planetLocalizedName,
+            center = center,
+            radius = dist,
+            startAngleDeg = startAngle,
+            sweepAngleDeg = sweep,
+            textColor = textColor,
+            textSizeSp = 4.2f
         )
     }
 
+    // 1. Draw Moon on Silver Moon Orbit
     val moonPos = getPlanetPos(moonSidereal, orbitMoon)
-    drawPlanetOrbWithLabel(R.drawable.planet_moon, "Moon", moonPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_moon, "Moon", moonSidereal, moonPos)
 
+    // 2. Draw Rahu & Ketu on Purple Node Orbit
     val rahuPos = getPlanetPos(rahuSidereal, orbitNode)
     val ketuPos = getPlanetPos(ketuSidereal, orbitNode)
 
-    drawPlanetOrbWithLabel(R.drawable.planet_rahu, "Rahu", rahuPos)
-    drawPlanetOrbWithLabel(R.drawable.planet_ketu, "Ketu", ketuPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_rahu, "Rahu", rahuSidereal, rahuPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_ketu, "Ketu", ketuSidereal, ketuPos)
 
+    // 3. Draw Sun on Golden Sun Orbit
     val sunPos = getPlanetPos(sunSidereal, orbitSun)
-    drawPlanetOrbWithLabel(R.drawable.planet_sun, "Sun", sunPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_sun, "Sun", sunSidereal, sunPos)
 
+    // 4. Clear Epicyclic Orbit Circles around Sun for Mercury & Venus
     val epicycleMercRadius = 14.dp.toPx()
     val epicycleVenusRadius = 24.dp.toPx()
 
@@ -584,18 +587,22 @@ private fun DrawScope.drawVedicZodiacWheel(
         sunPos.y + epicycleVenusRadius * sin(venusAngleRad).toFloat()
     )
 
-    drawPlanetOrbWithLabel(R.drawable.planet_mercury, "Mercury", mercPos)
-    drawPlanetOrbWithLabel(R.drawable.planet_venus, "Venus", venusPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_mercury, "Mercury", posToSidereal(mercPos), mercPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_venus, "Venus", posToSidereal(venusPos), venusPos)
 
+    // 5. Draw Mars on dedicated Red Mars Orbit
     val marsPos = getPlanetPos(marsSidereal, orbitMars)
-    drawPlanetOrbWithLabel(R.drawable.planet_mars, "Mars", marsPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_mars, "Mars", marsSidereal, marsPos)
 
+    // 6. Draw Jupiter on dedicated Amber Jupiter Orbit
     val jupiterPos = getPlanetPos(jupiterSidereal, orbitJupiter)
-    drawPlanetOrbWithLabel(R.drawable.planet_jupiter, "Jupiter", jupiterPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_jupiter, "Jupiter", jupiterSidereal, jupiterPos)
 
+    // 7. Draw Saturn on dedicated Indigo Saturn Orbit
     val saturnPos = getPlanetPos(saturnSidereal, orbitSaturn)
-    drawPlanetOrbWithLabel(R.drawable.planet_saturn, "Saturn", saturnPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_saturn, "Saturn", saturnSidereal, saturnPos)
 
+    // 8. Realistic 3D Earth Globe drawn ON TOP of center, cleanly masking radial line origins
     drawPlanetOrb(context, R.drawable.planet_earth, center, sizePx = earthSizePx)
 }
 
