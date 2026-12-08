@@ -14,7 +14,8 @@ object BirthChartCalculator {
         val rasiPositions: Map<String, Int>,
         val navamsaPositions: Map<String, Int>,
         val lagnaHouse: Int,
-        val rasiHouse: Int
+        val rasiHouse: Int,
+        val planetDegrees: Map<String, Double>
     )
 
     fun calculateChart(profile: BirthProfile): ChartResult {
@@ -34,22 +35,11 @@ object BirthChartCalculator {
                 }
             }
         }
-        
-        // Correctly handle fractional timezone offsets (e.g., 5.5 -> +05:30)
-        val totalMinutes = (profile.timezoneOffsetHours * 60).toInt()
-        val hours = totalMinutes / 60
-        val minutes = abs(totalMinutes % 60)
-        val zoneOffset = ZoneOffset.ofHoursMinutes(hours, minutes)
-        
-        // Self-heal legacy profiles where lat/lng defaulted to Chennai but birthPlace is another city
-        var lat = profile.latitude
-        var lon = profile.longitude
-        if ((lat == 13.0827 && lon == 80.2707) && !profile.birthPlace.lowercase().contains("chennai")) {
-            CityDatabase.lookupExact(profile.birthPlace)?.let { coords ->
-                lat = coords.first
-                lon = coords.second
-            }
-        }
+
+        val totalOffsetSeconds = (profile.timezoneOffsetHours * 3600).toInt()
+        val zoneOffset = ZoneOffset.ofTotalSeconds(totalOffsetSeconds)
+        val lat = profile.latitude
+        val lon = profile.longitude
 
         val instant = date.atTime(time).atZone(zoneOffset).toInstant()
         val jd = (instant.toEpochMilli() / 86400000.0) + 2440587.5
@@ -59,10 +49,14 @@ object BirthChartCalculator {
         // 1. Exact Lagna calculation from LagnaCalculator using resolved coordinates & parsed time
         val lagnaRashi = LagnaCalculator.getLagnaRashi(instant, lat, lon).value
 
-        // 2. Moon Rasi
-        val moonRasi = LunarCalendarUtils.getMoonRasi(instant)
+        // 2. Moon Rasi & Longitude
+        val moonLong = LunarCalendarUtils.calculateMoonLongitudeHighPrecision(t)
+        var siderealMoon = moonLong - ayanamsha
+        while (siderealMoon < 0) siderealMoon += 360.0
+        while (siderealMoon >= 360.0) siderealMoon -= 360.0
+        val moonRasi = (floor(siderealMoon / 30.0).toInt() + 1).coerceIn(1, 12)
 
-        // 3. Sun Rasi
+        // 3. Sun Rasi & Longitude
         val sunLong = LunarCalendarUtils.calculateSunLongitudeHighPrecision(t)
         var siderealSun = sunLong - ayanamsha
         while (siderealSun < 0) siderealSun += 360.0
@@ -71,33 +65,45 @@ object BirthChartCalculator {
 
         // Planetary positions using Meeus mean orbital elements and sidereal shift
         val d = jd - 2451545.0
-        fun getPlanetRasi(l0: Double, n: Double): Int {
+        fun getPlanetSidereal(l0: Double, n: Double): Double {
             var longDeg = (l0 + n * d) % 360.0
             if (longDeg < 0) longDeg += 360.0
             var sidereal = longDeg - ayanamsha
             while (sidereal < 0) sidereal += 360.0
             while (sidereal >= 360.0) sidereal -= 360.0
-            return (floor(sidereal / 30.0).toInt() + 1).coerceIn(1, 12)
+            return sidereal
         }
 
-        val mercuryRasi = getPlanetRasi(252.250906, 4.09233445)
-        val venusRasi = getPlanetRasi(181.979801, 1.60213034)
-        val marsRasi = getPlanetRasi(355.453322, 0.52403296)
-        val jupiterRasi = getPlanetRasi(34.351519, 0.08308530)
-        val saturnRasi = getPlanetRasi(50.077444, 0.03345973)
-        val rahuRasi = getPlanetRasi(125.04452, -0.0529538)
-        val ketuRasi = ((rahuRasi + 6 - 1) % 12) + 1
+        val mercuryDeg = getPlanetSidereal(252.250906, 4.09233445)
+        val venusDeg = getPlanetSidereal(181.979801, 1.60213034)
+        val marsDeg = getPlanetSidereal(355.453322, 0.52403296)
+        val jupiterDeg = getPlanetSidereal(34.351519, 0.08308530)
+        val saturnDeg = getPlanetSidereal(50.077444, 0.03345973)
+        val rahuDeg = getPlanetSidereal(125.04452, -0.0529538)
+        val ketuDeg = (rahuDeg + 180.0) % 360.0
 
         val rasiPositions = mapOf(
             "Sun" to sunRasi,
             "Moon" to moonRasi,
-            "Mars" to marsRasi,
-            "Mercury" to mercuryRasi,
-            "Jupiter" to jupiterRasi,
-            "Venus" to venusRasi,
-            "Saturn" to saturnRasi,
-            "Rahu" to rahuRasi,
-            "Ketu" to ketuRasi
+            "Mars" to (floor(marsDeg / 30.0).toInt() + 1).coerceIn(1, 12),
+            "Mercury" to (floor(mercuryDeg / 30.0).toInt() + 1).coerceIn(1, 12),
+            "Jupiter" to (floor(jupiterDeg / 30.0).toInt() + 1).coerceIn(1, 12),
+            "Venus" to (floor(venusDeg / 30.0).toInt() + 1).coerceIn(1, 12),
+            "Saturn" to (floor(saturnDeg / 30.0).toInt() + 1).coerceIn(1, 12),
+            "Rahu" to (floor(rahuDeg / 30.0).toInt() + 1).coerceIn(1, 12),
+            "Ketu" to (floor(ketuDeg / 30.0).toInt() + 1).coerceIn(1, 12)
+        )
+
+        val planetDegrees = mapOf(
+            "Sun" to siderealSun,
+            "Moon" to siderealMoon,
+            "Mars" to marsDeg,
+            "Mercury" to mercuryDeg,
+            "Jupiter" to jupiterDeg,
+            "Venus" to venusDeg,
+            "Saturn" to saturnDeg,
+            "Rahu" to rahuDeg,
+            "Ketu" to ketuDeg
         )
 
         // Navamsa positions (D9)
@@ -109,7 +115,8 @@ object BirthChartCalculator {
             rasiPositions = rasiPositions,
             navamsaPositions = navamsaPositions,
             lagnaHouse = lagnaRashi,
-            rasiHouse = moonRasi
+            rasiHouse = moonRasi,
+            planetDegrees = planetDegrees
         )
     }
 }

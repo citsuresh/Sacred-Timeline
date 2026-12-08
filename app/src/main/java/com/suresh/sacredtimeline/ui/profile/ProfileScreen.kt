@@ -501,6 +501,7 @@ fun ProfileDetailsContent(
         ZoomableChartContainer(modifier = Modifier.fillMaxWidth()) {
             VedicZodiacWheelCanvas(
                 planetaryPositions = chartResult.rasiPositions,
+                planetDegrees = chartResult.planetDegrees,
                 modifier = Modifier.fillMaxWidth()
             )
         }
