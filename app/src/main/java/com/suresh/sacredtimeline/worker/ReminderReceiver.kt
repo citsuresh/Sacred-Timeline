@@ -15,6 +15,11 @@ import androidx.core.app.NotificationManagerCompat
 import com.suresh.sacredtimeline.MainActivity
 import com.suresh.sacredtimeline.data.RemindersRepository
 import com.suresh.sacredtimeline.model.Reminder
+import com.suresh.sacredtimeline.model.ReminderType
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 class ReminderReceiver : BroadcastReceiver() {
     companion object {
@@ -117,8 +122,8 @@ class ReminderReceiver : BroadcastReceiver() {
         val repo = RemindersRepository(context)
         val reminder = repo.getAllReminders().find { it.id == reminderId }
         if (reminder != null && reminder.isRecurring) {
-            val today = java.time.LocalDate.now()
-            val (nextDate, nextTrigger) = when (reminder.eventCategory.uppercase()) {
+            val today = LocalDate.now()
+            val nextDate = when (reminder.eventCategory.uppercase()) {
                 "TAMIL_FESTIVAL" -> {
                     if (reminder.eventTitle.contains("1st of Every Tamil Month")) {
                         var found = today.plusDays(1)
@@ -131,16 +136,13 @@ class ReminderReceiver : BroadcastReceiver() {
                                 }
                             } catch (_: Exception) {}
                         }
-                        val daysDiff = java.time.temporal.ChronoUnit.DAYS.between(reminder.eventDate, found).coerceAtLeast(1)
-                        Pair(found, reminder.triggerTime.plusSeconds(daysDiff * 86400L))
+                        found
                     } else {
-                        val nextYrDate = today.plusYears(1)
-                        Pair(nextYrDate, reminder.triggerTime.plusSeconds(365 * 86400L))
+                        today.plusYears(1)
                     }
                 }
                 "CUSTOM" -> {
-                    val nextYrDate = today.plusYears(1)
-                    Pair(nextYrDate, reminder.triggerTime.plusSeconds(365 * 86400L))
+                    today.plusYears(1)
                 }
                 "TITHI" -> {
                     var foundDate = today.plusDays(1)
@@ -154,8 +156,7 @@ class ReminderReceiver : BroadcastReceiver() {
                             }
                         } catch (_: Exception) {}
                     }
-                    val daysDiff = java.time.temporal.ChronoUnit.DAYS.between(reminder.eventDate, foundDate).coerceAtLeast(1)
-                    Pair(foundDate, reminder.triggerTime.plusSeconds(daysDiff * 86400L))
+                    foundDate
                 }
                 "NAKSHATRA" -> {
                     var foundDate = today.plusDays(1)
@@ -169,8 +170,7 @@ class ReminderReceiver : BroadcastReceiver() {
                             }
                         } catch (_: Exception) {}
                     }
-                    val daysDiff = java.time.temporal.ChronoUnit.DAYS.between(reminder.eventDate, foundDate).coerceAtLeast(1)
-                    Pair(foundDate, reminder.triggerTime.plusSeconds(daysDiff * 86400L))
+                    foundDate
                 }
                 "CHANDRASHTAMAM" -> {
                     var foundDate = today.plusDays(1)
@@ -184,16 +184,44 @@ class ReminderReceiver : BroadcastReceiver() {
                             }
                         } catch (_: Exception) {}
                     }
-                    val daysDiff = java.time.temporal.ChronoUnit.DAYS.between(reminder.eventDate, foundDate).coerceAtLeast(1)
-                    Pair(foundDate, reminder.triggerTime.plusSeconds(daysDiff * 86400L))
+                    foundDate
                 }
                 else -> {
-                    Pair(today.plusDays(1), reminder.triggerTime.plusSeconds(86400L))
+                    today.plusDays(1)
                 }
             }
+
+            val zoneId = ZoneId.systemDefault()
+            val resolvedStartTime = try {
+                when (reminder.eventCategory.uppercase()) {
+                    "NAKSHATRA" -> {
+                        val lunarInfo = com.suresh.sacredtimeline.logic.LunarCalendarUtils.getLunarDayInfo(nextDate, "AMANTA")
+                        lunarInfo.nakshatras.find { context.getString(it.resId).equals(reminder.eventTitle, ignoreCase = true) || reminder.eventTitle.contains(context.getString(it.resId), ignoreCase = true) }?.startTime?.atZone(zoneId)?.toLocalTime()
+                    }
+                    "TITHI" -> {
+                        val lunarInfo = com.suresh.sacredtimeline.logic.LunarCalendarUtils.getLunarDayInfo(nextDate, "AMANTA")
+                        lunarInfo.tithis.find { context.getString(it.resId).equals(reminder.eventTitle, ignoreCase = true) || reminder.eventTitle.contains(context.getString(it.resId), ignoreCase = true) }?.startTime?.atZone(zoneId)?.toLocalTime()
+                    }
+                    else -> null
+                }
+            } catch (_: Exception) { null } ?: try { LocalTime.parse(reminder.timeDisplay, DateTimeFormatter.ofPattern("hh:mm a")) } catch (_: Exception) { LocalTime.of(6, 0) }
+
+            val triggerDateTime = when (reminder.reminderType) {
+                ReminderType.START_RELATIVE, ReminderType.END_RELATIVE -> {
+                    nextDate.atTime(resolvedStartTime).minusDays(reminder.offsetDays.toLong()).minusHours(reminder.offsetHours.toLong()).minusMinutes(reminder.offsetMinutes.toLong())
+                }
+                ReminderType.CUSTOM_ABSOLUTE -> {
+                    val ct = try { LocalTime.parse(reminder.timeDisplay) } catch (_: Exception) { resolvedStartTime }
+                    nextDate.minusDays(reminder.offsetDays.toLong()).atTime(ct)
+                }
+            }
+            val nextTrigger = triggerDateTime.atZone(zoneId).toInstant()
+            val newTimeDisplay = resolvedStartTime.format(DateTimeFormatter.ofPattern("hh:mm a"))
+
             val nextReminder = reminder.copy(
                 eventDate = nextDate,
-                triggerTime = nextTrigger
+                triggerTime = nextTrigger,
+                timeDisplay = newTimeDisplay
             )
             repo.addReminder(nextReminder)
             scheduleReminder(context, nextReminder)
