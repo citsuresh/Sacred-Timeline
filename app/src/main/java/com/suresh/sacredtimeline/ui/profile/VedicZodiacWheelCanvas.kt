@@ -213,10 +213,10 @@ private fun DrawScope.drawVedicZodiacWheel(
         val angleDegEnd = (i + 1) * (360.0 / 27.0)
         val sweepAngle = 360.0 / 27.0
 
-        // Draw radial line for Nakshatra boundary in outer rings (from rRasi to rDegree)
+        // Draw radial line for Nakshatra boundary in outer rings (from rLord to rDegree)
         val startRad = Math.toRadians(angleDegStart - 90.0)
-        val x1 = center.x + rRasi * cos(startRad).toFloat()
-        val y1 = center.y + rRasi * sin(startRad).toFloat()
+        val x1 = center.x + rLord * cos(startRad).toFloat()
+        val y1 = center.y + rLord * sin(startRad).toFloat()
         val x2 = center.x + rDegree * cos(startRad).toFloat()
         val y2 = center.y + rDegree * sin(startRad).toFloat()
         drawLine(Color.Black, Offset(x1, y1), Offset(x2, y2), strokeWidth = 0.8f)
