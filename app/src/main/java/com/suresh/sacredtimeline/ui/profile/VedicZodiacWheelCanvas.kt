@@ -53,12 +53,12 @@ private fun DrawScope.drawVedicZodiacWheel(
     val center = Offset(size.width / 2f, size.height / 2f)
     val maxRadius = size.minDimension * 0.49f
 
-    // Radii: Narrower outer degree ring (rOuter closer to rDegree), expanded inner circles for more space
+    // Refined Radii for concentric rings
     val rDegree = maxRadius
-    val rOuter = maxRadius * 0.96f // Narrow outer degree channel
-    val rNakshatra = maxRadius * 0.86f // Expanded
-    val rPad = maxRadius * 0.74f      // Expanded
-    val rLord = maxRadius * 0.62f     // Expanded
+    val rOuter = maxRadius * 0.95f // Thinner degree ring
+    val rNakshatra = maxRadius * 0.85f // Expanded
+    val rPad = maxRadius * 0.73f      // Expanded
+    val rLord = maxRadius * 0.61f     // Expanded
     val rRasi = maxRadius * 0.48f     // Expanded
     val rInner = maxRadius * 0.26f    // Expanded
 
@@ -95,7 +95,7 @@ private fun DrawScope.drawVedicZodiacWheel(
     }
 
     // Top 0° marker at North boundary line
-    val top0Layout = textMeasurer.measure("0°", style = TextStyle(fontSize = 5.sp, color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold))
+    val top0Layout = textMeasurer.measure("0°", style = TextStyle(fontSize = 4.5.sp, color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold))
     drawText(top0Layout, topLeft = Offset(center.x - top0Layout.size.width / 2f, center.y - rDegree + 1f))
 
     // Exact degree labels for the 27 Nakshatra sectors (ending degree of each sector)
@@ -122,7 +122,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         val midAngleDeg = (angleDegStart + angleDegEnd) / 2.0
         val angleRad = Math.toRadians(midAngleDeg - 90.0)
 
-        // Draw radial line for Nakshatra boundary in outer rings (from rLord to rOuter)
+        // Draw radial line for Nakshatra boundary in outer rings (from rLord to rDegree)
         val startRad = Math.toRadians(angleDegStart - 90.0)
         val x1 = center.x + rLord * cos(startRad).toFloat()
         val y1 = center.y + rLord * sin(startRad).toFloat()
@@ -130,30 +130,24 @@ private fun DrawScope.drawVedicZodiacWheel(
         val y2 = center.y + rDegree * sin(startRad).toFloat()
         drawLine(Color.Black, Offset(x1, y1), Offset(x2, y2), strokeWidth = 0.8f)
 
-        // Outer Degree Text centered directly over Nakshatra sector midpoint in thin degree ring
+        // Outer Degree Text centered over Nakshatra sector midpoint (tangent along arc, facing inward)
         val tx = center.x + ((rDegree + rOuter) / 2f) * cos(angleRad).toFloat()
         val ty = center.y + ((rDegree + rOuter) / 2f) * sin(angleRad).toFloat()
         val isGandantaBoundary = i == 0 || i == 8 || i == 9 || i == 17 || i == 18 || i == 26
         val degColor = if (isGandantaBoundary) Color(0xFFD32F2F) else Color(0xFF1976D2)
-        val degLayout = textMeasurer.measure(degreeStrings[i], style = TextStyle(fontSize = 3.8.sp, color = degColor, fontWeight = FontWeight.Bold))
+        val degLayout = textMeasurer.measure(degreeStrings[i], style = TextStyle(fontSize = 4.sp, color = degColor, fontWeight = FontWeight.Bold))
 
-        var degRot = midAngleDeg.toFloat()
-        if (degRot > 90f && degRot < 270f) degRot += 180f
-
-        rotate(degrees = degRot, pivot = Offset(tx, ty)) {
+        rotate(degrees = midAngleDeg.toFloat(), pivot = Offset(tx, ty)) {
             drawText(degLayout, topLeft = Offset(tx - degLayout.size.width / 2f, ty - degLayout.size.height / 2f))
         }
 
-        // Nakshatra Name (Center-aligned with degree text)
+        // Nakshatra Name (Tangent along arc facing inward)
         val lx = center.x + ((rNakshatra + rOuter) / 2f) * cos(angleRad).toFloat()
         val ly = center.y + ((rNakshatra + rOuter) / 2f) * sin(angleRad).toFloat()
         val nakColor = if (gandantaIndices.contains(i)) Color(0xFFD32F2F) else Color(0xFF1976D2)
         val textLayout = textMeasurer.measure(nakshatras[i % nakshatras.size], style = TextStyle(fontSize = 6.sp, color = nakColor, fontWeight = FontWeight.Bold))
 
-        var textRot = midAngleDeg.toFloat()
-        if (textRot > 90f && textRot < 270f) textRot += 180f
-
-        rotate(degrees = textRot, pivot = Offset(lx, ly)) {
+        rotate(degrees = midAngleDeg.toFloat(), pivot = Offset(lx, ly)) {
             drawText(textLayout, topLeft = Offset(lx - textLayout.size.width / 2f, ly - textLayout.size.height / 2f))
         }
 
@@ -165,9 +159,7 @@ private fun DrawScope.drawVedicZodiacWheel(
             val py = center.y + ((rPad + rNakshatra) / 2f) * sin(pRad).toFloat()
             val padLayout = textMeasurer.measure("${p + 1}", style = TextStyle(fontSize = 5.sp, color = Color(0xFF1976D2), fontWeight = FontWeight.Bold))
 
-            var padRot = pAngle.toFloat()
-            if (padRot > 90f && padRot < 270f) padRot += 180f
-            rotate(degrees = padRot, pivot = Offset(px, py)) {
+            rotate(degrees = pAngle.toFloat(), pivot = Offset(px, py)) {
                 drawText(padLayout, topLeft = Offset(px - padLayout.size.width / 2f, py - padLayout.size.height / 2f))
             }
         }
@@ -178,9 +170,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         val lordColor = if (gandantaIndices.contains(i)) Color(0xFF1976D2) else Color(0xFFD32F2F)
         val lordLayout = textMeasurer.measure(nakshatraLords[i], style = TextStyle(fontSize = 5.sp, color = lordColor, fontWeight = FontWeight.Bold))
 
-        var lordRot = midAngleDeg.toFloat()
-        if (lordRot > 90f && lordRot < 270f) lordRot += 180f
-        rotate(degrees = lordRot, pivot = Offset(lox, loy)) {
+        rotate(degrees = midAngleDeg.toFloat(), pivot = Offset(lox, loy)) {
             drawText(lordLayout, topLeft = Offset(lox - lordLayout.size.width / 2f, loy - lordLayout.size.height / 2f))
         }
     }
@@ -204,9 +194,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         val ry = center.y + ((rRasi + rLord) / 2f) * sin(rAngleRad).toFloat()
         val rasiLayout = textMeasurer.measure(rasis[i], style = TextStyle(fontSize = 10.sp, color = Color.Black, fontWeight = FontWeight.Bold))
 
-        var rasiRot = midRasiDeg.toFloat()
-        if (rasiRot > 90f && rasiRot < 270f) rasiRot += 180f
-        rotate(degrees = rasiRot, pivot = Offset(rx, ry)) {
+        rotate(degrees = midRasiDeg.toFloat(), pivot = Offset(rx, ry)) {
             drawText(rasiLayout, topLeft = Offset(rx - rasiLayout.size.width / 2f, ry - rasiLayout.size.height / 2f))
         }
     }
