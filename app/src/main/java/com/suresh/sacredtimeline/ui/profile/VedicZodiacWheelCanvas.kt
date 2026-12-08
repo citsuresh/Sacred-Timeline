@@ -1,7 +1,9 @@
 package com.suresh.sacredtimeline.ui.profile
 
+import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
@@ -27,7 +29,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.suresh.sacredtimeline.R
+import com.suresh.sacredtimeline.logic.LunarCalendarUtils
 import com.suresh.sacredtimeline.model.Metadata
+import java.time.ZonedDateTime
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -61,20 +65,16 @@ private fun DrawScope.drawVedicZodiacWheel(
     val center = Offset(size.width / 2f, size.height / 2f)
     val maxRadius = size.minDimension * 0.49f
 
-    // Radii: Narrow Nakshatra & Pada rings, perfectly balanced for centered text
+    // Concentric Ring Radii:
     val rDegree = maxRadius
     val rOuter = maxRadius * 0.95f
-    val rNakshatra = maxRadius * 0.88f // Narrow Nakshatra ring
-    val rPad = maxRadius * 0.80f       // Narrow Pada ring
-    val rLord = maxRadius * 0.68f      // Expanded
-    val rRasi = maxRadius * 0.50f      // Expanded
-    val rInner = maxRadius * 0.27f     // Expanded
+    val rNakshatra = maxRadius * 0.88f
+    val rPad = maxRadius * 0.81f
+    val rLord = maxRadius * 0.73f
+    val rRasi = maxRadius * 0.58f    // Rasi ring (rRasi..rLord)
+    val earthRadius = maxRadius * 0.16f // Earth Core
 
-    // Draw Concentric Circles
-    val radii = listOf(rDegree, rOuter, rNakshatra, rPad, rLord, rRasi, rInner)
-    radii.forEach { r ->
-        drawCircle(color = Color.Black, radius = r, center = center, style = Stroke(width = 1.0f))
-    }
+    val radii = listOf(rDegree, rOuter, rNakshatra, rPad, rLord, rRasi)
 
     // List of Gandanta Nakshatra indices (0=Ashwini, 8=Ashlesha, 9=Magha, 17=Jyeshtha, 18=Mula, 26=Revati)
     val gandantaIndices = setOf(0, 8, 9, 17, 18, 26)
@@ -98,9 +98,32 @@ private fun DrawScope.drawVedicZodiacWheel(
     }
     // Re-mask inner circles so fill stays inside rNakshatra..rOuter
     drawCircle(color = Color.White, radius = rNakshatra, center = center)
+
+    // Draw Main Concentric Circles
     radii.forEach { r ->
         drawCircle(color = Color.Black, radius = r, center = center, style = Stroke(width = 1.0f))
     }
+
+    // 1. Draw 12 Thinner, Soft Purple Rasi Lines starting directly from absolute center (covered by Earth core)
+    val purpleLineColor = Color(0xFF8E24AA).copy(alpha = 0.70f)
+    for (i in 0 until 12) {
+        val angleDeg = i * 30.0
+        val startRad = Math.toRadians(angleDeg - 90.0)
+        val x2 = center.x + rLord * cos(startRad).toFloat()
+        val y2 = center.y + rLord * sin(startRad).toFloat()
+
+        drawLine(purpleLineColor, center, Offset(x2, y2), strokeWidth = 1.0f)
+    }
+
+    // Visible Orbit Circles inside the Planet Ring (earthRadius..rRasi)
+    val orbitColor = Color(0xFF3F51B5).copy(alpha = 0.45f)
+    val orbit1 = earthRadius + (rRasi - earthRadius) * 0.28f // Moon Orbit
+    val orbit2 = earthRadius + (rRasi - earthRadius) * 0.58f // Sun / Mercury / Venus Orbit
+    val orbit3 = earthRadius + (rRasi - earthRadius) * 0.85f // Outer Planets Orbit
+
+    drawCircle(color = orbitColor, radius = orbit1, center = center, style = Stroke(width = 1.0f))
+    drawCircle(color = orbitColor, radius = orbit2, center = center, style = Stroke(width = 1.0f))
+    drawCircle(color = orbitColor, radius = orbit3, center = center, style = Stroke(width = 1.0f))
 
     // Top 0° marker at North boundary line
     val top0Layout = textMeasurer.measure("0°", style = TextStyle(fontSize = 4.5.sp, color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold))
@@ -160,7 +183,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         val angleDegEnd = (i + 1) * (360.0 / 27.0)
         val sweepAngle = 360.0 / 27.0
 
-        // Draw radial line for Nakshatra boundary in outer rings
+        // Draw radial line for Nakshatra boundary in outer rings (from rLord to rDegree)
         val startRad = Math.toRadians(angleDegStart - 90.0)
         val x1 = center.x + rLord * cos(startRad).toFloat()
         val y1 = center.y + rLord * sin(startRad).toFloat()
@@ -168,7 +191,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         val y2 = center.y + rDegree * sin(startRad).toFloat()
         drawLine(Color.Black, Offset(x1, y1), Offset(x2, y2), strokeWidth = 0.8f)
 
-        // Outer Degree Text curved along arc (radially centered)
+        // Outer Degree Text curved along arc
         val isGandantaBoundary = i == 0 || i == 8 || i == 9 || i == 17 || i == 18 || i == 26
         val degColor = if (isGandantaBoundary) Color(0xFFD32F2F) else Color(0xFF1976D2)
         val degRadius = (rDegree + rOuter) / 2f
@@ -182,7 +205,7 @@ private fun DrawScope.drawVedicZodiacWheel(
             textSizeSp = 4.0f
         )
 
-        // Nakshatra Name curved along arc (radially centered)
+        // Nakshatra Name curved along arc
         val nakColor = if (gandantaIndices.contains(i)) Color(0xFFD32F2F) else Color(0xFF1976D2)
         val nakRadius = (rNakshatra + rOuter) / 2f
         drawCurvedTextOnArc(
@@ -195,7 +218,7 @@ private fun DrawScope.drawVedicZodiacWheel(
             textSizeSp = 5.2f
         )
 
-        // Padas (4 subdivisions per Nakshatra CLOCKWISE - Pada 1 in RED, Padas 2,3,4 in BLACK, radially centered)
+        // Padas (4 subdivisions per Nakshatra CLOCKWISE - Pada 1 in RED, Padas 2,3,4 in BLACK)
         val padSweepAngle = sweepAngle / 4.0
         val padRadius = (rPad + rNakshatra) / 2f
 
@@ -226,7 +249,7 @@ private fun DrawScope.drawVedicZodiacWheel(
             )
         }
 
-        // Lord name curved along arc (radially centered)
+        // Lord name curved along arc
         val lordColor = if (gandantaIndices.contains(i)) Color(0xFF1976D2) else Color(0xFFD32F2F)
         val lordRadius = (rLord + rPad) / 2f
         drawCurvedTextOnArc(
@@ -240,8 +263,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
-    // 2. Rashis (12 sectors CLOCKWISE, 30 degrees each)
-    val purpleLineColor = Color(0xFF8E24AA)
+    // 2. Rashis (12 sectors CLOCKWISE, 30 degrees each in the Rasi ring from rRasi to rLord)
     val rasis = (1..12).map { idx ->
         val resId = when (idx) {
             1 -> R.string.rasi_1
@@ -262,16 +284,7 @@ private fun DrawScope.drawVedicZodiacWheel(
     }
 
     for (i in 0 until 12) {
-        val angleDegStart = i * 30.0
         val angleDegEnd = (i + 1) * 30.0
-        val startRad = Math.toRadians(angleDegStart - 90.0)
-        val x1 = center.x + rInner * cos(startRad).toFloat()
-        val y1 = center.y + rInner * sin(startRad).toFloat()
-        val x2 = center.x + rLord * cos(startRad).toFloat()
-        val y2 = center.y + rLord * sin(startRad).toFloat()
-
-        drawLine(purpleLineColor, Offset(x1, y1), Offset(x2, y2), strokeWidth = 1.8f)
-
         val rasiRadius = (rRasi + rLord) / 2f
         drawCurvedTextOnArc(
             text = rasis[i],
@@ -279,27 +292,91 @@ private fun DrawScope.drawVedicZodiacWheel(
             radius = rasiRadius,
             startAngleDeg = (-angleDegEnd - 90.0).toFloat(),
             sweepAngleDeg = 30f,
-            textColor = Color.Black,
+            textColor = Color.Black.copy(alpha = 0.90f),
             textSizeSp = 8.5f
         )
     }
 
-    // 3. Center Core (Earth at center, Sun orbiting on inner ring)
-    drawCircle(color = Color(0xFF1E88E5), radius = rInner * 0.45f, center = center)
-    drawCircle(color = Color(0xFF43A047), radius = rInner * 0.28f, center = Offset(center.x - 4f, center.y - 3f))
-    drawCircle(color = Color.Black, radius = rInner * 0.45f, center = center, style = Stroke(width = 1f))
+    // Calculate real live Gochara transit sidereal degrees for today
+    val now = ZonedDateTime.now()
+    val instant = now.toInstant()
+    val jd = (instant.toEpochMilli() / 86400000.0) + 2440587.5
+    val t = (jd - 2451545.0) / 36525.0
+    val ayanamsha = LunarCalendarUtils.calculateLahiriAyanamsha(jd)
 
-    val earthLayout = textMeasurer.measure(context.getString(R.string.label_earth), style = TextStyle(fontSize = 7.sp, color = Color.White, fontWeight = FontWeight.Bold))
-    drawText(earthLayout, topLeft = Offset(center.x - earthLayout.size.width / 2f, center.y - earthLayout.size.height / 2f))
+    val d = jd - 2451545.0
+    fun getSiderealDeg(l0: Double, n: Double): Double {
+        var longDeg = (l0 + n * d) % 360.0
+        if (longDeg < 0) longDeg += 360.0
+        var sidereal = longDeg - ayanamsha
+        while (sidereal < 0) sidereal += 360.0
+        while (sidereal >= 360.0) sidereal -= 360.0
+        return sidereal
+    }
 
-    // Sun orbiting on inner ring
-    val sunAngleRad = Math.toRadians(45.0) // CLOCKWISE
-    val sunDist = rInner * 0.75f
-    val sunX = center.x + sunDist * cos(sunAngleRad).toFloat()
-    val sunY = center.y + sunDist * sin(sunAngleRad).toFloat()
-    drawCircle(color = Color(0xFFFF8F00), radius = 10f, center = Offset(sunX, sunY))
-    val sunText = textMeasurer.measure(context.getString(R.string.planet_sun), style = TextStyle(fontSize = 6.sp, color = Color.Black, fontWeight = FontWeight.Bold))
-    drawText(sunText, topLeft = Offset(sunX - sunText.size.width / 2f, sunY + 12f))
+    val sunSidereal = run {
+        var s = LunarCalendarUtils.calculateSunLongitudeHighPrecision(t) - ayanamsha
+        while (s < 0) s += 360.0
+        while (s >= 360.0) s -= 360.0
+        s
+    }
+    val moonSidereal = run {
+        var m = LunarCalendarUtils.calculateMoonLongitudeHighPrecision(t) - ayanamsha
+        while (m < 0) m += 360.0
+        while (m >= 360.0) m -= 360.0
+        m
+    }
+    val mercurySidereal = getSiderealDeg(252.250906, 4.09233445)
+    val venusSidereal = getSiderealDeg(181.979801, 1.60213034)
+    val marsSidereal = getSiderealDeg(355.453322, 0.52403296)
+    val jupiterSidereal = getSiderealDeg(34.351519, 0.08308530)
+    val saturnSidereal = getSiderealDeg(50.077444, 0.03345973)
+    val rahuSidereal = getSiderealDeg(125.04452, -0.0529538)
+    val ketuSidereal = (rahuSidereal + 180.0) % 360.0
+
+    // Plot Gochara 3D Planet Orbs residing comfortably inside the Planet Ring (earthRadius..rRasi)
+    val planetOrbs = listOf(
+        Triple("Moon", moonSidereal, orbit1 to R.drawable.planet_moon),
+        Triple("Mercury", mercurySidereal, orbit2 to R.drawable.planet_mercury),
+        Triple("Venus", venusSidereal, orbit2 to R.drawable.planet_venus),
+        Triple("Sun", sunSidereal, orbit2 to R.drawable.planet_sun),
+        Triple("Mars", marsSidereal, orbit3 to R.drawable.planet_mars),
+        Triple("Jupiter", jupiterSidereal, orbit3 to R.drawable.planet_jupiter),
+        Triple("Saturn", saturnSidereal, orbit3 to R.drawable.planet_saturn),
+        Triple("Rahu", rahuSidereal, orbit3 to R.drawable.planet_rahu),
+        Triple("Ketu", ketuSidereal, orbit3 to R.drawable.planet_ketu)
+    )
+
+    planetOrbs.forEach { (_, deg, orbitDrawable) ->
+        val (orbitRad, drawableId) = orbitDrawable
+        val angleRad = Math.toRadians(deg - 90.0) // CLOCKWISE starting from top North
+        val px = center.x + orbitRad * cos(angleRad).toFloat()
+        val py = center.y + orbitRad * sin(angleRad).toFloat()
+
+        drawPlanetOrb(context, drawableId, Offset(px, py), sizePx = 18.dp.toPx())
+    }
+
+    // 3. Realistic 3D Earth Globe drawn ON TOP of center, cleanly masking radial line origins
+    drawPlanetOrb(context, R.drawable.planet_earth, center, sizePx = 28.dp.toPx())
+}
+
+private fun DrawScope.drawPlanetOrb(
+    context: android.content.Context,
+    drawableResId: Int,
+    centerPos: Offset,
+    sizePx: Float
+) {
+    val bitmap = BitmapFactory.decodeResource(context.resources, drawableResId)
+    if (bitmap != null) {
+        val srcRect = Rect(0, 0, bitmap.width, bitmap.height)
+        val dstRect = RectF(
+            centerPos.x - sizePx / 2f,
+            centerPos.y - sizePx / 2f,
+            centerPos.x + sizePx / 2f,
+            centerPos.y + sizePx / 2f
+        )
+        drawContext.canvas.nativeCanvas.drawBitmap(bitmap, srcRect, dstRect, null)
+    }
 }
 
 private fun DrawScope.drawCurvedTextOnArc(
@@ -335,7 +412,6 @@ private fun DrawScope.drawCurvedTextOnArc(
             sweepAngleDeg
         )
     }
-    // Radial vertical centering offset so text sits exactly in the middle between inner and outer ring boundaries
     val vOffset = paint.textSize * 0.35f
     drawContext.canvas.nativeCanvas.drawTextOnPath(text, path, 0f, vOffset, paint)
 }
