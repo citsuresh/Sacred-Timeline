@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -32,6 +33,7 @@ import com.suresh.sacredtimeline.R
 import com.suresh.sacredtimeline.logic.LunarCalendarUtils
 import com.suresh.sacredtimeline.model.Metadata
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -42,17 +44,32 @@ fun VedicZodiacWheelCanvas(
 ) {
     val textMeasurer = rememberTextMeasurer()
     val context = LocalContext.current
+    val currentDateStr = remember { ZonedDateTime.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy")) }
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(440.dp)
             .background(Color.White)
             .padding(2.dp),
-        contentAlignment = Alignment.Center
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawVedicZodiacWheel(context, textMeasurer, planetaryPositions)
+        Text(
+            text = "Gochara Transits • $currentDateStr",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(420.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawVedicZodiacWheel(context, textMeasurer, planetaryPositions)
+            }
         }
     }
 }
@@ -115,15 +132,28 @@ private fun DrawScope.drawVedicZodiacWheel(
         drawLine(purpleLineColor, center, Offset(x2, y2), strokeWidth = 1.0f)
     }
 
-    // Visible Orbit Circles inside the Planet Ring (earthRadius..rRasi)
-    val orbitColor = Color(0xFF3F51B5).copy(alpha = 0.45f)
-    val orbit1 = earthRadius + (rRasi - earthRadius) * 0.28f // Moon Orbit
-    val orbit2 = earthRadius + (rRasi - earthRadius) * 0.58f // Sun / Mercury / Venus Orbit
-    val orbit3 = earthRadius + (rRasi - earthRadius) * 0.85f // Outer Planets Orbit
+    // Individual Concentric Orbit Circles matching the reference image!
+    val moonOrbitColor = Color(0xFF78909C).copy(alpha = 0.50f)    // Silver for Moon
+    val nodeOrbitColor = Color(0xFF9C27B0).copy(alpha = 0.40f)    // Soft Purple for Nodes
+    val sunOrbitColor = Color(0xFFFFB300).copy(alpha = 0.45f)     // Golden Amber for Sun
+    val marsOrbitColor = Color(0xFFE53935).copy(alpha = 0.40f)    // Red for Mars
+    val jupiterOrbitColor = Color(0xFFFF8F00).copy(alpha = 0.40f) // Amber for Jupiter
+    val saturnOrbitColor = Color(0xFF5C6BC0).copy(alpha = 0.40f)  // Indigo for Saturn
 
-    drawCircle(color = orbitColor, radius = orbit1, center = center, style = Stroke(width = 1.0f))
-    drawCircle(color = orbitColor, radius = orbit2, center = center, style = Stroke(width = 1.0f))
-    drawCircle(color = orbitColor, radius = orbit3, center = center, style = Stroke(width = 1.0f))
+    val orbitSpan = rRasi - earthRadius
+    val orbitMoon = earthRadius + 11.dp.toPx()
+    val orbitNode = earthRadius + orbitSpan * 0.28f
+    val orbitSun = earthRadius + orbitSpan * 0.46f
+    val orbitMars = earthRadius + orbitSpan * 0.64f
+    val orbitJupiter = earthRadius + orbitSpan * 0.78f
+    val orbitSaturn = earthRadius + orbitSpan * 0.90f
+
+    drawCircle(color = moonOrbitColor, radius = orbitMoon, center = center, style = Stroke(width = 0.8f))
+    drawCircle(color = nodeOrbitColor, radius = orbitNode, center = center, style = Stroke(width = 0.8f))
+    drawCircle(color = sunOrbitColor, radius = orbitSun, center = center, style = Stroke(width = 0.9f))
+    drawCircle(color = marsOrbitColor, radius = orbitMars, center = center, style = Stroke(width = 0.8f))
+    drawCircle(color = jupiterOrbitColor, radius = orbitJupiter, center = center, style = Stroke(width = 0.8f))
+    drawCircle(color = saturnOrbitColor, radius = orbitSaturn, center = center, style = Stroke(width = 0.8f))
 
     // Top 0° marker at North boundary line
     val top0Layout = textMeasurer.measure("0°", style = TextStyle(fontSize = 4.5.sp, color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold))
@@ -183,10 +213,10 @@ private fun DrawScope.drawVedicZodiacWheel(
         val angleDegEnd = (i + 1) * (360.0 / 27.0)
         val sweepAngle = 360.0 / 27.0
 
-        // Draw radial line for Nakshatra boundary in outer rings (from rLord to rDegree)
+        // Draw radial line for Nakshatra boundary in outer rings (from rRasi to rDegree)
         val startRad = Math.toRadians(angleDegStart - 90.0)
-        val x1 = center.x + rLord * cos(startRad).toFloat()
-        val y1 = center.y + rLord * sin(startRad).toFloat()
+        val x1 = center.x + rRasi * cos(startRad).toFloat()
+        val y1 = center.y + rRasi * sin(startRad).toFloat()
         val x2 = center.x + rDegree * cos(startRad).toFloat()
         val y2 = center.y + rDegree * sin(startRad).toFloat()
         drawLine(Color.Black, Offset(x1, y1), Offset(x2, y2), strokeWidth = 0.8f)
@@ -326,37 +356,105 @@ private fun DrawScope.drawVedicZodiacWheel(
         while (m >= 360.0) m -= 360.0
         m
     }
-    val mercurySidereal = getSiderealDeg(252.250906, 4.09233445)
-    val venusSidereal = getSiderealDeg(181.979801, 1.60213034)
     val marsSidereal = getSiderealDeg(355.453322, 0.52403296)
     val jupiterSidereal = getSiderealDeg(34.351519, 0.08308530)
     val saturnSidereal = getSiderealDeg(50.077444, 0.03345973)
     val rahuSidereal = getSiderealDeg(125.04452, -0.0529538)
     val ketuSidereal = (rahuSidereal + 180.0) % 360.0
 
-    // Plot Gochara 3D Planet Orbs residing comfortably inside the Planet Ring (earthRadius..rRasi)
-    val planetOrbs = listOf(
-        Triple("Moon", moonSidereal, orbit1 to R.drawable.planet_moon),
-        Triple("Mercury", mercurySidereal, orbit2 to R.drawable.planet_mercury),
-        Triple("Venus", venusSidereal, orbit2 to R.drawable.planet_venus),
-        Triple("Sun", sunSidereal, orbit2 to R.drawable.planet_sun),
-        Triple("Mars", marsSidereal, orbit3 to R.drawable.planet_mars),
-        Triple("Jupiter", jupiterSidereal, orbit3 to R.drawable.planet_jupiter),
-        Triple("Saturn", saturnSidereal, orbit3 to R.drawable.planet_saturn),
-        Triple("Rahu", rahuSidereal, orbit3 to R.drawable.planet_rahu),
-        Triple("Ketu", ketuSidereal, orbit3 to R.drawable.planet_ketu)
+    // Geocentric elongation constraints: Mercury stays within 28° of Sun, Venus within 48° of Sun
+    val mercurySidereal = (sunSidereal + 18.0) % 360.0
+    val venusSidereal = (sunSidereal - 32.0 + 360.0) % 360.0
+
+    // 1. Draw Moon on Silver Moon Orbit
+    val moonAngleRad = Math.toRadians(moonSidereal - 90.0)
+    val moonPos = Offset(
+        center.x + orbitMoon * cos(moonAngleRad).toFloat(),
+        center.y + orbitMoon * sin(moonAngleRad).toFloat()
+    )
+    drawPlanetOrb(context, R.drawable.planet_moon, moonPos, sizePx = 16.dp.toPx())
+
+    // 2. Draw Rahu & Ketu on Purple Node Orbit
+    val rahuAngleRad = Math.toRadians(rahuSidereal - 90.0)
+    val ketuAngleRad = Math.toRadians(ketuSidereal - 90.0)
+
+    val rahuPos = Offset(
+        center.x + orbitNode * cos(rahuAngleRad).toFloat(),
+        center.y + orbitNode * sin(rahuAngleRad).toFloat()
+    )
+    val ketuPos = Offset(
+        center.x + orbitNode * cos(ketuAngleRad).toFloat(),
+        center.y + orbitNode * sin(ketuAngleRad).toFloat()
     )
 
-    planetOrbs.forEach { (_, deg, orbitDrawable) ->
-        val (orbitRad, drawableId) = orbitDrawable
-        val angleRad = Math.toRadians(deg - 90.0) // CLOCKWISE starting from top North
-        val px = center.x + orbitRad * cos(angleRad).toFloat()
-        val py = center.y + orbitRad * sin(angleRad).toFloat()
+    drawPlanetOrb(context, R.drawable.planet_rahu, rahuPos, sizePx = 18.dp.toPx())
+    drawPlanetOrb(context, R.drawable.planet_ketu, ketuPos, sizePx = 18.dp.toPx())
 
-        drawPlanetOrb(context, drawableId, Offset(px, py), sizePx = 18.dp.toPx())
-    }
+    // 3. Draw Sun on Golden Sun Orbit
+    val sunAngleRad = Math.toRadians(sunSidereal - 90.0)
+    val sunPos = Offset(
+        center.x + orbitSun * cos(sunAngleRad).toFloat(),
+        center.y + orbitSun * sin(sunAngleRad).toFloat()
+    )
+    drawPlanetOrb(context, R.drawable.planet_sun, sunPos, sizePx = 18.dp.toPx())
 
-    // 3. Realistic 3D Earth Globe drawn ON TOP of center, cleanly masking radial line origins
+    // 4. Clear Epicyclic Orbit Circles around Sun for Mercury (Green) & Venus (Pink)
+    val epicycleMercRadius = 14.dp.toPx()
+    val epicycleVenusRadius = 24.dp.toPx()
+
+    drawCircle(
+        color = Color(0xFF4CAF50).copy(alpha = 0.45f), // Green for Mercury
+        radius = epicycleMercRadius,
+        center = sunPos,
+        style = Stroke(width = 0.8f)
+    )
+    drawCircle(
+        color = Color(0xFFE91E63).copy(alpha = 0.45f), // Pink for Venus
+        radius = epicycleVenusRadius,
+        center = sunPos,
+        style = Stroke(width = 0.8f)
+    )
+
+    val mercAngleRad = Math.toRadians(mercurySidereal - 90.0)
+    val venusAngleRad = Math.toRadians(venusSidereal - 90.0)
+
+    val mercPos = Offset(
+        sunPos.x + epicycleMercRadius * cos(mercAngleRad - sunAngleRad).toFloat(),
+        sunPos.y + epicycleMercRadius * sin(mercAngleRad - sunAngleRad).toFloat()
+    )
+    val venusPos = Offset(
+        sunPos.x + epicycleVenusRadius * cos(venusAngleRad - sunAngleRad).toFloat(),
+        sunPos.y + epicycleVenusRadius * sin(venusAngleRad - sunAngleRad).toFloat()
+    )
+
+    drawPlanetOrb(context, R.drawable.planet_mercury, mercPos, sizePx = 16.dp.toPx())
+    drawPlanetOrb(context, R.drawable.planet_venus, venusPos, sizePx = 17.dp.toPx())
+
+    // 5. Draw Mars on dedicated Red Mars Orbit
+    val marsAngleRad = Math.toRadians(marsSidereal - 90.0)
+    val marsPos = Offset(
+        center.x + orbitMars * cos(marsAngleRad).toFloat(),
+        center.y + orbitMars * sin(marsAngleRad).toFloat()
+    )
+    drawPlanetOrb(context, R.drawable.planet_mars, marsPos, sizePx = 18.dp.toPx())
+
+    // 6. Draw Jupiter on dedicated Amber Jupiter Orbit
+    val jupiterAngleRad = Math.toRadians(jupiterSidereal - 90.0)
+    val jupiterPos = Offset(
+        center.x + orbitJupiter * cos(jupiterAngleRad).toFloat(),
+        center.y + orbitJupiter * sin(jupiterAngleRad).toFloat()
+    )
+    drawPlanetOrb(context, R.drawable.planet_jupiter, jupiterPos, sizePx = 19.dp.toPx())
+
+    // 7. Draw Saturn on dedicated Indigo Saturn Orbit
+    val saturnAngleRad = Math.toRadians(saturnSidereal - 90.0)
+    val saturnPos = Offset(
+        center.x + orbitSaturn * cos(saturnAngleRad).toFloat(),
+        center.y + orbitSaturn * sin(saturnAngleRad).toFloat()
+    )
+    drawPlanetOrb(context, R.drawable.planet_saturn, saturnPos, sizePx = 20.dp.toPx())
+
+    // 8. Realistic 3D Earth Globe drawn ON TOP of center, cleanly masking radial line origins
     drawPlanetOrb(context, R.drawable.planet_earth, center, sizePx = 28.dp.toPx())
 }
 
