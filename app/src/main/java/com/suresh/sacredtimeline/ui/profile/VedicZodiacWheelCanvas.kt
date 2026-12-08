@@ -329,7 +329,7 @@ private fun DrawScope.drawVedicZodiacWheel(
     }
 
     for (i in 0 until 12) {
-        val angleStart = (11 - i) * 30.0 // Clockwise starting from top North (Mesham at index 0 = 0°)
+        val angleStart = (12 - i - 1) * 30.0 // Correct CLOCKWISE Rasi ordering: Mesham at 0°, Rishabham at 30°...
         val rasiRadius = (rRasi + rLord) / 2f
         drawClockwiseCurvedText(
             text = rasis[i],
@@ -431,7 +431,6 @@ private fun DrawScope.drawVedicZodiacWheel(
         val planetLocalizedName = context.getString(Metadata.getPlanetNameRes(planetKey))
         val dx = pos.x - center.x
         val dy = pos.y - center.y
-        val dist = kotlin.math.sqrt(dx * dx + dy * dy)
         val angleRad = Math.atan2(dy.toDouble(), dx.toDouble())
         val angleDeg = Math.toDegrees(angleRad).toFloat()
 
@@ -444,7 +443,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         drawClockwiseCurvedText(
             text = planetLocalizedName,
             center = center,
-            radius = dist,
+            radius = kotlin.math.sqrt(dx * dx + dy * dy),
             startAngleDeg = startAngle,
             sweepAngleDeg = sweep,
             textColor = textColor,
