@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,12 +45,13 @@ fun VedicZodiacWheelCanvas(
 ) {
     val textMeasurer = rememberTextMeasurer()
     val context = LocalContext.current
+    val isDark = isSystemInDarkTheme()
     val currentDateStr = remember { ZonedDateTime.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy")) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color.White)
+            .background(if (isDark) MaterialTheme.colorScheme.surface else Color.White)
             .padding(2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -68,7 +70,7 @@ fun VedicZodiacWheelCanvas(
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                drawVedicZodiacWheel(context, textMeasurer, planetaryPositions)
+                drawVedicZodiacWheel(context, textMeasurer, planetaryPositions, isDark)
             }
         }
     }
@@ -77,10 +79,17 @@ fun VedicZodiacWheelCanvas(
 private fun DrawScope.drawVedicZodiacWheel(
     context: android.content.Context,
     textMeasurer: androidx.compose.ui.text.TextMeasurer,
-    planetaryPositions: Map<String, Int>
+    planetaryPositions: Map<String, Int>,
+    isDark: Boolean
 ) {
     val center = Offset(size.width / 2f, size.height / 2f)
     val maxRadius = size.minDimension * 0.49f
+
+    // Theme-aware colors
+    val strokeColor = if (isDark) Color(0xFF90A4AE) else Color.Black
+    val textColor = if (isDark) Color.White else Color.Black
+    val canvasBgColor = if (isDark) Color(0xFF121212) else Color.White
+    val gandantaFillColor = if (isDark) Color(0xFF4E342E) else Color(0xFFFFCDD2)
 
     // Concentric Ring Radii:
     val rDegree = maxRadius
@@ -89,14 +98,14 @@ private fun DrawScope.drawVedicZodiacWheel(
     val rPad = maxRadius * 0.81f
     val rLord = maxRadius * 0.73f
     val rRasi = maxRadius * 0.58f    // Rasi ring (rRasi..rLord)
-    val earthImageRadius = 11.dp.toPx() // Earth Core Radius (22dp size / 2)
+    val earthImageRadius = 14.dp.toPx() // Earth Core Radius (28dp size / 2)
 
     val radii = listOf(rDegree, rOuter, rNakshatra, rPad, rLord, rRasi)
 
     // List of Gandanta Nakshatra indices (0=Ashwini, 8=Ashlesha, 9=Magha, 17=Jyeshtha, 18=Mula, 26=Revati)
     val gandantaIndices = setOf(0, 8, 9, 17, 18, 26)
 
-    // 0. Gandanta Red Hatched / Translucent Fill in Outer Nakshatra Ring
+    // 0. Gandanta Translucent Fill in Outer Nakshatra Ring
     for (i in 0 until 27) {
         if (gandantaIndices.contains(i)) {
             val angleDegStart = i * (360.0 / 27.0)
@@ -104,7 +113,7 @@ private fun DrawScope.drawVedicZodiacWheel(
             val startRadAngle = -angleDegStart - 90.0 - sweepAngle // CLOCKWISE
 
             drawArc(
-                color = Color(0xFFFFCDD2), // Soft pink/red fill
+                color = gandantaFillColor,
                 startAngle = startRadAngle.toFloat(),
                 sweepAngle = sweepAngle.toFloat(),
                 useCenter = true,
@@ -114,15 +123,15 @@ private fun DrawScope.drawVedicZodiacWheel(
         }
     }
     // Re-mask inner circles so fill stays inside rNakshatra..rOuter
-    drawCircle(color = Color.White, radius = rNakshatra, center = center)
+    drawCircle(color = canvasBgColor, radius = rNakshatra, center = center)
 
     // Draw Main Concentric Circles
     radii.forEach { r ->
-        drawCircle(color = Color.Black, radius = r, center = center, style = Stroke(width = 1.0f))
+        drawCircle(color = strokeColor, radius = r, center = center, style = Stroke(width = 1.0f))
     }
 
-    // 1. Draw 12 Thinner, Soft Purple Rasi Lines starting directly from absolute center (covered by Earth core)
-    val purpleLineColor = Color(0xFF8E24AA).copy(alpha = 0.70f)
+    // 1. Draw 12 Soft Purple Rasi Lines starting directly from absolute center (covered by Earth core)
+    val purpleLineColor = Color(0xFFBA68C8).copy(alpha = 0.75f)
     for (i in 0 until 12) {
         val angleDeg = i * 30.0
         val startRad = Math.toRadians(angleDeg - 90.0)
@@ -133,15 +142,15 @@ private fun DrawScope.drawVedicZodiacWheel(
     }
 
     // Individual Concentric Orbit Circles matching the reference image!
-    val moonOrbitColor = Color(0xFF78909C).copy(alpha = 0.50f)    // Silver for Moon
-    val nodeOrbitColor = Color(0xFF9C27B0).copy(alpha = 0.40f)    // Soft Purple for Nodes
-    val sunOrbitColor = Color(0xFFFFB300).copy(alpha = 0.45f)     // Golden Amber for Sun
-    val marsOrbitColor = Color(0xFFE53935).copy(alpha = 0.40f)    // Red for Mars
-    val jupiterOrbitColor = Color(0xFFFF8F00).copy(alpha = 0.40f) // Amber for Jupiter
-    val saturnOrbitColor = Color(0xFF5C6BC0).copy(alpha = 0.40f)  // Indigo for Saturn
+    val moonOrbitColor = Color(0xFF90A4AE).copy(alpha = 0.60f)
+    val nodeOrbitColor = Color(0xFFBA68C8).copy(alpha = 0.50f)
+    val sunOrbitColor = Color(0xFFFFB300).copy(alpha = 0.60f)
+    val marsOrbitColor = Color(0xFFEF5350).copy(alpha = 0.50f)
+    val jupiterOrbitColor = Color(0xFFFFB74D).copy(alpha = 0.50f)
+    val saturnOrbitColor = Color(0xFF7986CB).copy(alpha = 0.50f)
 
     val orbitSpan = rRasi - earthImageRadius
-    val orbitMoon = 18.dp.toPx()
+    val orbitMoon = 20.dp.toPx()
     val orbitNode = earthImageRadius + orbitSpan * 0.28f
     val orbitSun = earthImageRadius + orbitSpan * 0.46f
     val orbitMars = earthImageRadius + orbitSpan * 0.64f
@@ -156,7 +165,7 @@ private fun DrawScope.drawVedicZodiacWheel(
     drawCircle(color = saturnOrbitColor, radius = orbitSaturn, center = center, style = Stroke(width = 0.8f))
 
     // Top 0° marker at North boundary line
-    val top0Layout = textMeasurer.measure("0°", style = TextStyle(fontSize = 4.5.sp, color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold))
+    val top0Layout = textMeasurer.measure("0°", style = TextStyle(fontSize = 4.5.sp, color = Color(0xFFEF5350), fontWeight = FontWeight.Bold))
     drawText(top0Layout, topLeft = Offset(center.x - top0Layout.size.width / 2f, center.y - rDegree + 1f))
 
     // Exact degree labels for the 27 Nakshatra sectors
@@ -213,17 +222,17 @@ private fun DrawScope.drawVedicZodiacWheel(
         val angleDegEnd = (i + 1) * (360.0 / 27.0)
         val sweepAngle = 360.0 / 27.0
 
-        // Draw radial line for Nakshatra boundary starting from Rasi outer boundary (rLord) to rDegree
+        // Draw radial line for Nakshatra boundary in outer rings (from rLord to rDegree)
         val startRad = Math.toRadians(angleDegStart - 90.0)
         val x1 = center.x + rLord * cos(startRad).toFloat()
         val y1 = center.y + rLord * sin(startRad).toFloat()
         val x2 = center.x + rDegree * cos(startRad).toFloat()
         val y2 = center.y + rDegree * sin(startRad).toFloat()
-        drawLine(Color.Black, Offset(x1, y1), Offset(x2, y2), strokeWidth = 0.8f)
+        drawLine(strokeColor, Offset(x1, y1), Offset(x2, y2), strokeWidth = 0.8f)
 
         // Outer Degree Text curved along arc
         val isGandantaBoundary = i == 0 || i == 8 || i == 9 || i == 17 || i == 18 || i == 26
-        val degColor = if (isGandantaBoundary) Color(0xFFD32F2F) else Color(0xFF1976D2)
+        val degColor = if (isGandantaBoundary) Color(0xFFEF5350) else Color(0xFF42A5F5)
         val degRadius = (rDegree + rOuter) / 2f
         drawCurvedTextOnArc(
             text = degreeStrings[i],
@@ -236,7 +245,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
 
         // Nakshatra Name curved along arc
-        val nakColor = if (gandantaIndices.contains(i)) Color(0xFFD32F2F) else Color(0xFF1976D2)
+        val nakColor = if (gandantaIndices.contains(i)) Color(0xFFEF5350) else (if (isDark) Color(0xFF90CAF9) else Color(0xFF1976D2))
         val nakRadius = (rNakshatra + rOuter) / 2f
         drawCurvedTextOnArc(
             text = nakshatras[i % nakshatras.size],
@@ -248,13 +257,13 @@ private fun DrawScope.drawVedicZodiacWheel(
             textSizeSp = 5.2f
         )
 
-        // Padas (4 subdivisions per Nakshatra CLOCKWISE - Pada 1 in RED, Padas 2,3,4 in BLACK)
+        // Padas (4 subdivisions per Nakshatra CLOCKWISE - Pada 1 in RED, Padas 2,3,4 in strokeColor)
         val padSweepAngle = sweepAngle / 4.0
         val padRadius = (rPad + rNakshatra) / 2f
 
         for (p in 0 until 4) {
             val padNum = p + 1
-            val padColor = if (padNum == 1) Color(0xFFD32F2F) else Color.Black
+            val padColor = if (padNum == 1) Color(0xFFEF5350) else textColor
 
             if (p > 0) {
                 val padDividerAngle = angleDegStart + p * padSweepAngle
@@ -263,7 +272,7 @@ private fun DrawScope.drawVedicZodiacWheel(
                 val py1 = center.y + rPad * sin(padDivRad).toFloat()
                 val px2 = center.x + rNakshatra * cos(padDivRad).toFloat()
                 val py2 = center.y + rNakshatra * sin(padDivRad).toFloat()
-                drawLine(Color(0xFF1976D2).copy(alpha = 0.6f), Offset(px1, py1), Offset(px2, py2), strokeWidth = 0.5f)
+                drawLine(strokeColor.copy(alpha = 0.5f), Offset(px1, py1), Offset(px2, py2), strokeWidth = 0.5f)
             }
 
             val pStartAngle = angleDegStart + p * padSweepAngle
@@ -280,7 +289,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         }
 
         // Lord name curved along arc
-        val lordColor = if (gandantaIndices.contains(i)) Color(0xFF1976D2) else Color(0xFFD32F2F)
+        val lordColor = if (gandantaIndices.contains(i)) (if (isDark) Color(0xFF90CAF9) else Color(0xFF1976D2)) else Color(0xFFEF5350)
         val lordRadius = (rLord + rPad) / 2f
         drawCurvedTextOnArc(
             text = nakshatraLords[i],
@@ -322,7 +331,7 @@ private fun DrawScope.drawVedicZodiacWheel(
             radius = rasiRadius,
             startAngleDeg = (-angleDegEnd - 90.0).toFloat(),
             sweepAngleDeg = 30f,
-            textColor = Color.Black.copy(alpha = 0.90f),
+            textColor = textColor,
             textSizeSp = 8.5f
         )
     }
@@ -368,7 +377,7 @@ private fun DrawScope.drawVedicZodiacWheel(
 
     // Standardized Uniform Planet Diameter (30dp for all planet orb graphics as requested by user)
     val uniformPlanetSize = 30.dp.toPx()
-    val earthSizePx = 22.dp.toPx()
+    val earthSizePx = 28.dp.toPx()
 
     // 1. Draw Moon on Silver Moon Orbit
     val moonAngleRad = Math.toRadians(moonSidereal - 90.0)
