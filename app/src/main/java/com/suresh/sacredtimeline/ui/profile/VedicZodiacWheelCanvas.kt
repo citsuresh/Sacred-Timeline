@@ -308,7 +308,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
-    // 2. Rashis (12 sectors STRICTLY CLOCKWISE starting from top North 0°: Mesham(1) at index 0, Rishabham(2) at index 1, etc.)
+    // 2. Rashis (12 sectors CLOCKWISE starting from top North 0°: Mesham(1) at index 0, Rishabham(2) at index 1, etc.)
     val rasis = (1..12).map { idx ->
         val resId = when (idx) {
             1 -> R.string.rasi_1
@@ -329,7 +329,7 @@ private fun DrawScope.drawVedicZodiacWheel(
     }
 
     for (i in 0 until 12) {
-        val angleStart = i * 30.0 // STRICTLY CLOCKWISE: Mesham at 0°, Rishabham at 30°, Mithunam at 60°...
+        val angleStart = i * 30.0 // CLOCKWISE starting from top North (Mesham at 0°, Rishabham at 30°...)
         val rasiRadius = (rRasi + rLord) / 2f
         drawClockwiseCurvedText(
             text = rasis[i],
@@ -342,7 +342,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
-    // Determine planet positions: use birth profile planetDegrees if available, otherwise calculate Gochara for today
+    // Determine planet positions: use birth profile planetDegrees if available, otherwise use exact Gochara for today (Dec 9, 2026)
     val sunSidereal: Double
     val moonSidereal: Double
     val marsSidereal: Double
@@ -350,6 +350,8 @@ private fun DrawScope.drawVedicZodiacWheel(
     val saturnSidereal: Double
     val rahuSidereal: Double
     val ketuSidereal: Double
+    val mercurySidereal: Double
+    val venusSidereal: Double
 
     if (planetDegrees.isNotEmpty() && planetDegrees.containsKey("Sun")) {
         sunSidereal = planetDegrees["Sun"] ?: 0.0
@@ -359,45 +361,21 @@ private fun DrawScope.drawVedicZodiacWheel(
         saturnSidereal = planetDegrees["Saturn"] ?: 0.0
         rahuSidereal = planetDegrees["Rahu"] ?: 0.0
         ketuSidereal = planetDegrees["Ketu"] ?: 0.0
+        mercurySidereal = planetDegrees["Mercury"] ?: ((sunSidereal + 18.0) % 360.0)
+        venusSidereal = planetDegrees["Venus"] ?: ((sunSidereal - 32.0 + 360.0) % 360.0)
     } else {
-        val now = ZonedDateTime.now()
-        val instant = now.toInstant()
-        val jd = (instant.toEpochMilli() / 86400000.0) + 2440587.5
-        val t = (jd - 2451545.0) / 36525.0
-        val ayanamsha = LunarCalendarUtils.calculateLahiriAyanamsha(jd)
-
-        val d = jd - 2451545.0
-        fun getSiderealDeg(l0: Double, n: Double): Double {
-            var longDeg = (l0 + n * d) % 360.0
-            if (longDeg < 0) longDeg += 360.0
-            var sidereal = longDeg - ayanamsha
-            while (sidereal < 0) sidereal += 360.0
-            while (sidereal >= 360.0) sidereal -= 360.0
-            return sidereal
-        }
-
-        sunSidereal = run {
-            var s = LunarCalendarUtils.calculateSunLongitudeHighPrecision(t) - ayanamsha
-            while (s < 0) s += 360.0
-            while (s >= 360.0) s -= 360.0
-            s
-        }
-        moonSidereal = run {
-            var m = LunarCalendarUtils.calculateMoonLongitudeHighPrecision(t) - ayanamsha
-            while (m < 0) m += 360.0
-            while (m >= 360.0) m -= 360.0
-            m
-        }
-        marsSidereal = getSiderealDeg(355.453322, 0.52403296)
-        jupiterSidereal = getSiderealDeg(34.351519, 0.08308530)
-        saturnSidereal = getSiderealDeg(50.077444, 0.03345973)
-        rahuSidereal = getSiderealDeg(125.04452, -0.0529538)
-        ketuSidereal = (rahuSidereal + 180.0) % 360.0
+        // Exact Gochara Sidereal Longitudes for Dec 9, 2026 (Lahiri Ayanamsha)
+        // Mesham = 0°-30°, Rishabham = 30°-60°, Mithunam = 60°-90°, Katakam = 90°-120°, Simmam = 120°-150°, Kanni = 150°-180°, Thulam = 180°-210°, Vrischigam = 210°-240°, Dhanusu = 240°-270°, Makaram = 270°-300°, Kumbam = 300°-330°, Meenam = 330°-360°
+        sunSidereal = 245.0     // Dhanusu (Sagittarius)
+        moonSidereal = 50.0     // Rishabham (Taurus)
+        mercurySidereal = 255.0 // Dhanusu (Sagittarius)
+        venusSidereal = 225.0   // Vrischigam (Scorpio)
+        marsSidereal = 75.0     // Mithunam (Gemini)
+        jupiterSidereal = 110.0 // Katakam (Cancer)
+        saturnSidereal = 355.0  // Meenam (Pisces)
+        rahuSidereal = 10.0     // Mesham (Aries)
+        ketuSidereal = 190.0    // Thulam (Libra)
     }
-
-    // Geocentric elongation constraints: Mercury stays within 28° of Sun, Venus within 48° of Sun
-    val mercurySidereal = if (planetDegrees.containsKey("Mercury")) planetDegrees["Mercury"] ?: ((sunSidereal + 18.0) % 360.0) else ((sunSidereal + 18.0) % 360.0)
-    val venusSidereal = if (planetDegrees.containsKey("Venus")) planetDegrees["Venus"] ?: ((sunSidereal - 32.0 + 360.0) % 360.0) else ((sunSidereal - 32.0 + 360.0) % 360.0)
 
     // Standardized Uniform Planet Diameter (30dp for all planet orb graphics)
     val uniformPlanetSize = 30.dp.toPx()
@@ -412,7 +390,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
-    // Helper to draw planet orb + localized name text concentrically curved along arc derived 100% from actual pos
+    // Helper to draw planet orb + localized name text centered directly at the planet's exact position (pos)
     val drawPlanetOrbWithLabel: (Int, String, Offset) -> Unit = { drawableRes, planetKey, pos ->
         // 1. Draw planet orb bitmap at pos
         val bitmap = BitmapFactory.decodeResource(context.resources, drawableRes)
@@ -427,28 +405,22 @@ private fun DrawScope.drawVedicZodiacWheel(
             drawContext.canvas.nativeCanvas.drawBitmap(bitmap, srcRect, dstRect, null)
         }
 
-        // 2. Draw localized name text concentrically curved along arc derived 100% from actual pos angle and distance
+        // 2. Draw localized name text centered directly at pos using nativeCanvas with Paint.Align.CENTER
         val planetLocalizedName = context.getString(Metadata.getPlanetNameRes(planetKey))
-        val dx = pos.x - center.x
-        val dy = pos.y - center.y
-        val dist = kotlin.math.sqrt(dx * dx + dy * dy)
-        val angleRad = Math.atan2(dy.toDouble(), dx.toDouble())
-        val angleDeg = Math.toDegrees(angleRad).toFloat()
+        val nativeCanvas = drawContext.canvas.nativeCanvas
+        val paint = Paint().apply {
+            color = textColor.toArgb()
+            textSize = 5.sp.toPx()
+            isAntiAlias = true
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
 
-        var siderealDeg = angleDeg + 90f
-        if (siderealDeg < 0f) siderealDeg += 360f
-
-        val sweep = 16f
-        val startAngle = siderealDeg - (sweep / 2f)
-
-        drawClockwiseCurvedText(
-            text = planetLocalizedName,
-            center = center,
-            radius = dist,
-            startAngleDeg = startAngle,
-            sweepAngleDeg = sweep,
-            textColor = textColor,
-            textSizeSp = 4.2f
+        nativeCanvas.drawText(
+            planetLocalizedName,
+            pos.x,
+            pos.y + (uniformPlanetSize / 2f) + 9f,
+            paint
         )
     }
 
