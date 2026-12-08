@@ -1,5 +1,9 @@
 package com.suresh.sacredtimeline.ui.profile
 
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,7 +18,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -154,8 +159,7 @@ private fun DrawScope.drawVedicZodiacWheel(
     for (i in 0 until 27) {
         val angleDegStart = i * (360.0 / 27.0)
         val angleDegEnd = (i + 1) * (360.0 / 27.0)
-        val midAngleDeg = (angleDegStart + angleDegEnd) / 2.0
-        val angleRad = Math.toRadians(midAngleDeg - 90.0)
+        val sweepAngle = 360.0 / 27.0
 
         // Draw radial line for Nakshatra boundary in outer rings
         val startRad = Math.toRadians(angleDegStart - 90.0)
@@ -165,39 +169,32 @@ private fun DrawScope.drawVedicZodiacWheel(
         val y2 = center.y + rDegree * sin(startRad).toFloat()
         drawLine(Color.Black, Offset(x1, y1), Offset(x2, y2), strokeWidth = 0.8f)
 
-        // Outer Degree Text centered directly over Nakshatra sector midpoint
-        val tx = center.x + ((rDegree + rOuter) / 2f) * cos(angleRad).toFloat()
-        val ty = center.y + ((rDegree + rOuter) / 2f) * sin(angleRad).toFloat()
+        // Outer Degree Text curved along arc
         val isGandantaBoundary = i == 0 || i == 8 || i == 9 || i == 17 || i == 18 || i == 26
         val degColor = if (isGandantaBoundary) Color(0xFFD32F2F) else Color(0xFF1976D2)
-        val degLayout = textMeasurer.measure(degreeStrings[i], style = TextStyle(fontSize = 4.sp, color = degColor, fontWeight = FontWeight.Bold))
-
-        rotate(degrees = midAngleDeg.toFloat(), pivot = Offset(tx, ty)) {
-            drawText(degLayout, topLeft = Offset(tx - degLayout.size.width / 2f, ty - degLayout.size.height / 2f))
-        }
-
-        // Nakshatra Name
-        val lx = center.x + ((rNakshatra + rOuter) / 2f) * cos(angleRad).toFloat()
-        val ly = center.y + ((rNakshatra + rOuter) / 2f) * sin(angleRad).toFloat()
-        val nakColor = if (gandantaIndices.contains(i)) Color(0xFFD32F2F) else Color(0xFF1976D2)
-        val sectorArcWidth = ((rNakshatra + rOuter) / 2f) * Math.toRadians(360.0 / 27.0).toFloat() * 0.88f
-
-        var fontSizeSp = 6.0f
-        var textLayout = textMeasurer.measure(
-            nakshatras[i % nakshatras.size],
-            style = TextStyle(fontSize = fontSizeSp.sp, color = nakColor, fontWeight = FontWeight.Bold)
+        val degRadius = (rDegree + rOuter) / 2f
+        drawCurvedTextOnArc(
+            text = degreeStrings[i],
+            center = center,
+            radius = degRadius,
+            startAngleDeg = (-angleDegEnd - 90.0).toFloat(),
+            sweepAngleDeg = sweepAngle.toFloat(),
+            textColor = degColor,
+            textSizeSp = 4.0f
         )
-        while (textLayout.size.width > sectorArcWidth && fontSizeSp > 3.0f) {
-            fontSizeSp -= 0.4f
-            textLayout = textMeasurer.measure(
-                nakshatras[i % nakshatras.size],
-                style = TextStyle(fontSize = fontSizeSp.sp, color = nakColor, fontWeight = FontWeight.Bold)
-            )
-        }
 
-        rotate(degrees = midAngleDeg.toFloat(), pivot = Offset(lx, ly)) {
-            drawText(textLayout, topLeft = Offset(lx - textLayout.size.width / 2f, ly - textLayout.size.height / 2f))
-        }
+        // Nakshatra Name curved along arc
+        val nakColor = if (gandantaIndices.contains(i)) Color(0xFFD32F2F) else Color(0xFF1976D2)
+        val nakRadius = (rNakshatra + rOuter) / 2f
+        drawCurvedTextOnArc(
+            text = nakshatras[i % nakshatras.size],
+            center = center,
+            radius = nakRadius,
+            startAngleDeg = (-angleDegEnd - 90.0).toFloat(),
+            sweepAngleDeg = sweepAngle.toFloat(),
+            textColor = nakColor,
+            textSizeSp = 5.5f
+        )
 
         // Padas (4 subdivisions per Nakshatra CLOCKWISE - Blue numbers)
         for (p in 0 until 4) {
@@ -206,28 +203,21 @@ private fun DrawScope.drawVedicZodiacWheel(
             val px = center.x + ((rPad + rNakshatra) / 2f) * cos(pRad).toFloat()
             val py = center.y + ((rPad + rNakshatra) / 2f) * sin(pRad).toFloat()
             val padLayout = textMeasurer.measure("${p + 1}", style = TextStyle(fontSize = 5.sp, color = Color(0xFF1976D2), fontWeight = FontWeight.Bold))
-
-            rotate(degrees = pAngle.toFloat(), pivot = Offset(px, py)) {
-                drawText(padLayout, topLeft = Offset(px - padLayout.size.width / 2f, py - padLayout.size.height / 2f))
-            }
+            drawText(padLayout, topLeft = Offset(px - padLayout.size.width / 2f, py - padLayout.size.height / 2f))
         }
 
-        // Lord name (Auto-shrink font size to fit sector width)
-        val lox = center.x + ((rLord + rPad) / 2f) * cos(angleRad).toFloat()
-        val loy = center.y + ((rLord + rPad) / 2f) * sin(angleRad).toFloat()
+        // Lord name curved along arc
         val lordColor = if (gandantaIndices.contains(i)) Color(0xFF1976D2) else Color(0xFFD32F2F)
-        val lordArcWidth = ((rLord + rPad) / 2f) * Math.toRadians(360.0 / 27.0).toFloat() * 0.88f
-
-        var lordFontSizeSp = 5.0f
-        var lordLayout = textMeasurer.measure(nakshatraLords[i], style = TextStyle(fontSize = lordFontSizeSp.sp, color = lordColor, fontWeight = FontWeight.Bold))
-        while (lordLayout.size.width > lordArcWidth && lordFontSizeSp > 2.8f) {
-            lordFontSizeSp -= 0.3f
-            lordLayout = textMeasurer.measure(nakshatraLords[i], style = TextStyle(fontSize = lordFontSizeSp.sp, color = lordColor, fontWeight = FontWeight.Bold))
-        }
-
-        rotate(degrees = midAngleDeg.toFloat(), pivot = Offset(lox, loy)) {
-            drawText(lordLayout, topLeft = Offset(lox - lordLayout.size.width / 2f, loy - lordLayout.size.height / 2f))
-        }
+        val lordRadius = (rLord + rPad) / 2f
+        drawCurvedTextOnArc(
+            text = nakshatraLords[i],
+            center = center,
+            radius = lordRadius,
+            startAngleDeg = (-angleDegEnd - 90.0).toFloat(),
+            sweepAngleDeg = sweepAngle.toFloat(),
+            textColor = lordColor,
+            textSizeSp = 4.8f
+        )
     }
 
     // 2. Rashis (12 sectors CLOCKWISE, 30 degrees each)
@@ -252,8 +242,9 @@ private fun DrawScope.drawVedicZodiacWheel(
     }
 
     for (i in 0 until 12) {
-        val angleDeg = i * 30.0
-        val startRad = Math.toRadians(angleDeg - 90.0)
+        val angleDegStart = i * 30.0
+        val angleDegEnd = (i + 1) * 30.0
+        val startRad = Math.toRadians(angleDegStart - 90.0)
         val x1 = center.x + rInner * cos(startRad).toFloat()
         val y1 = center.y + rInner * sin(startRad).toFloat()
         val x2 = center.x + rLord * cos(startRad).toFloat()
@@ -261,22 +252,16 @@ private fun DrawScope.drawVedicZodiacWheel(
 
         drawLine(purpleLineColor, Offset(x1, y1), Offset(x2, y2), strokeWidth = 1.8f)
 
-        val midRasiDeg = angleDeg + 15.0
-        val rAngleRad = Math.toRadians(midRasiDeg - 90.0)
-        val rx = center.x + ((rRasi + rLord) / 2f) * cos(rAngleRad).toFloat()
-        val ry = center.y + ((rRasi + rLord) / 2f) * sin(rAngleRad).toFloat()
-
-        val rasiArcWidth = ((rRasi + rLord) / 2f) * Math.toRadians(30.0).toFloat() * 0.88f
-        var rasiFontSizeSp = 7.5f // Decreased base font size for Rasi names
-        var rasiLayout = textMeasurer.measure(rasis[i], style = TextStyle(fontSize = rasiFontSizeSp.sp, color = Color.Black, fontWeight = FontWeight.Bold))
-        while (rasiLayout.size.width > rasiArcWidth && rasiFontSizeSp > 4.5f) {
-            rasiFontSizeSp -= 0.5f
-            rasiLayout = textMeasurer.measure(rasis[i], style = TextStyle(fontSize = rasiFontSizeSp.sp, color = Color.Black, fontWeight = FontWeight.Bold))
-        }
-
-        rotate(degrees = midRasiDeg.toFloat(), pivot = Offset(rx, ry)) {
-            drawText(rasiLayout, topLeft = Offset(rx - rasiLayout.size.width / 2f, ry - rasiLayout.size.height / 2f))
-        }
+        val rasiRadius = (rRasi + rLord) / 2f
+        drawCurvedTextOnArc(
+            text = rasis[i],
+            center = center,
+            radius = rasiRadius,
+            startAngleDeg = (-angleDegEnd - 90.0).toFloat(),
+            sweepAngleDeg = 30f,
+            textColor = Color.Black,
+            textSizeSp = 8.5f
+        )
     }
 
     // 3. Center Core (Earth at center, Sun orbiting on inner ring)
@@ -295,6 +280,32 @@ private fun DrawScope.drawVedicZodiacWheel(
     drawCircle(color = Color(0xFFFF8F00), radius = 10f, center = Offset(sunX, sunY))
     val sunText = textMeasurer.measure(context.getString(R.string.planet_sun), style = TextStyle(fontSize = 6.sp, color = Color.Black, fontWeight = FontWeight.Bold))
     drawText(sunText, topLeft = Offset(sunX - sunText.size.width / 2f, sunY + 12f))
+}
+
+private fun DrawScope.drawCurvedTextOnArc(
+    text: String,
+    center: Offset,
+    radius: Float,
+    startAngleDeg: Float,
+    sweepAngleDeg: Float,
+    textColor: Color,
+    textSizeSp: Float
+) {
+    val path = Path().apply {
+        addArc(
+            RectF(center.x - radius, center.y - radius, center.x + radius, center.y + radius),
+            startAngleDeg,
+            sweepAngleDeg
+        )
+    }
+    val paint = Paint().apply {
+        color = textColor.toArgb()
+        textSize = textSizeSp * density
+        isAntiAlias = true
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    drawContext.canvas.nativeCanvas.drawTextOnPath(text, path, 0f, 0f, paint)
 }
 
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
