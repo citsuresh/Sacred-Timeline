@@ -118,16 +118,15 @@ private fun DrawScope.drawVedicZodiacWheel(
     // List of Gandanta Nakshatra indices (0=Ashwini, 8=Ashlesha, 9=Magha, 17=Jyeshtha, 18=Mula, 26=Revati)
     val gandantaIndices = setOf(0, 8, 9, 17, 18, 26)
 
-    // 0. Gandanta Translucent Fill in Outer Nakshatra Ring
+    // 0. Gandanta Translucent Fill in Outer Nakshatra Ring (CLOCKWISE starting from top North 0°)
     for (i in 0 until 27) {
         if (gandantaIndices.contains(i)) {
             val angleDegStart = i * (360.0 / 27.0)
             val sweepAngle = 360.0 / 27.0
-            val startRadAngle = -angleDegStart - 90.0 - sweepAngle // CLOCKWISE
 
             drawArc(
                 color = gandantaFillColor,
-                startAngle = startRadAngle.toFloat(),
+                startAngle = (angleDegStart - 90.0).toFloat(),
                 sweepAngle = sweepAngle.toFloat(),
                 useCenter = true,
                 topLeft = Offset(center.x - rOuter, center.y - rOuter),
@@ -181,7 +180,7 @@ private fun DrawScope.drawVedicZodiacWheel(
     val top0Layout = textMeasurer.measure("0°", style = TextStyle(fontSize = 4.5.sp, color = Color(0xFFEF5350), fontWeight = FontWeight.Bold))
     drawText(top0Layout, topLeft = Offset(center.x - top0Layout.size.width / 2f, center.y - rDegree + 1f))
 
-    // Exact degree labels for the 27 Nakshatra sectors
+    // Exact degree labels for the 27 Nakshatra sectors (CLOCKWISE)
     val degreeStrings = listOf(
         "13°-20'", "26°-40'", "40°", "53°-20'", "66°-40'", "80°", "93°-20'", "106°-40'", "120°",
         "133°-20'", "146°-40'", "160°", "173°-20'", "186°-40'", "200°", "213°-20'", "226°-40'", "240°",
@@ -235,7 +234,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         val angleDegEnd = (i + 1) * (360.0 / 27.0)
         val sweepAngle = 360.0 / 27.0
 
-        // Draw radial line for Nakshatra boundary starting from Rasi outer boundary (rLord) to rDegree
+        // Draw radial line for Nakshatra boundary starting from Rasi outer boundary (rLord) to rDegree CLOCKWISE
         val startRad = Math.toRadians(angleDegStart - 90.0)
         val x1 = center.x + rLord * cos(startRad).toFloat()
         val y1 = center.y + rLord * sin(startRad).toFloat()
@@ -243,34 +242,34 @@ private fun DrawScope.drawVedicZodiacWheel(
         val y2 = center.y + rDegree * sin(startRad).toFloat()
         drawLine(strokeColor, Offset(x1, y1), Offset(x2, y2), strokeWidth = 0.8f)
 
-        // Outer Degree Text curved along arc
+        // Outer Degree Text curved along arc CLOCKWISE
         val isGandantaBoundary = i == 0 || i == 8 || i == 9 || i == 17 || i == 18 || i == 26
         val degColor = if (isGandantaBoundary) Color(0xFFEF5350) else Color(0xFF42A5F5)
         val degRadius = (rDegree + rOuter) / 2f
-        drawCurvedTextOnArc(
+        drawClockwiseCurvedText(
             text = degreeStrings[i],
             center = center,
             radius = degRadius,
-            startAngleDeg = (-angleDegEnd - 90.0).toFloat(),
+            startAngleDeg = angleDegStart.toFloat(),
             sweepAngleDeg = sweepAngle.toFloat(),
             textColor = degColor,
             textSizeSp = 4.0f
         )
 
-        // Nakshatra Name curved along arc
+        // Nakshatra Name curved along arc CLOCKWISE
         val nakColor = if (gandantaIndices.contains(i)) Color(0xFFEF5350) else (if (isDark) Color(0xFF90CAF9) else Color(0xFF1976D2))
         val nakRadius = (rNakshatra + rOuter) / 2f
-        drawCurvedTextOnArc(
+        drawClockwiseCurvedText(
             text = nakshatras[i % nakshatras.size],
             center = center,
             radius = nakRadius,
-            startAngleDeg = (-angleDegEnd - 90.0).toFloat(),
+            startAngleDeg = angleDegStart.toFloat(),
             sweepAngleDeg = sweepAngle.toFloat(),
             textColor = nakColor,
             textSizeSp = 5.2f
         )
 
-        // Padas (4 subdivisions per Nakshatra CLOCKWISE - Pada 1 in RED, Padas 2,3,4 in textColor)
+        // Padas (4 subdivisions per Nakshatra CLOCKWISE)
         val padSweepAngle = sweepAngle / 4.0
         val padRadius = (rPad + rNakshatra) / 2f
 
@@ -289,33 +288,32 @@ private fun DrawScope.drawVedicZodiacWheel(
             }
 
             val pStartAngle = angleDegStart + p * padSweepAngle
-            val pEndAngle = pStartAngle + padSweepAngle
-            drawCurvedTextOnArc(
+            drawClockwiseCurvedText(
                 text = "$padNum",
                 center = center,
                 radius = padRadius,
-                startAngleDeg = (-pEndAngle - 90.0).toFloat(),
+                startAngleDeg = pStartAngle.toFloat(),
                 sweepAngleDeg = padSweepAngle.toFloat(),
                 textColor = padColor,
                 textSizeSp = 4.5f
             )
         }
 
-        // Lord name curved along arc
+        // Lord name curved along arc CLOCKWISE
         val lordColor = if (gandantaIndices.contains(i)) (if (isDark) Color(0xFF90CAF9) else Color(0xFF1976D2)) else Color(0xFFEF5350)
         val lordRadius = (rLord + rPad) / 2f
-        drawCurvedTextOnArc(
+        drawClockwiseCurvedText(
             text = nakshatraLords[i],
             center = center,
             radius = lordRadius,
-            startAngleDeg = (-angleDegEnd - 90.0).toFloat(),
+            startAngleDeg = angleDegStart.toFloat(),
             sweepAngleDeg = sweepAngle.toFloat(),
             textColor = lordColor,
             textSizeSp = 4.8f
         )
     }
 
-    // 2. Rashis (12 sectors CLOCKWISE, 30 degrees each in the Rasi ring from rRasi to rLord)
+    // 2. Rashis (12 sectors CLOCKWISE starting from top North 0°)
     val rasis = (1..12).map { idx ->
         val resId = when (idx) {
             1 -> R.string.rasi_1
@@ -336,13 +334,13 @@ private fun DrawScope.drawVedicZodiacWheel(
     }
 
     for (i in 0 until 12) {
-        val angleDegEnd = (i + 1) * 30.0
+        val angleStart = i * 30.0
         val rasiRadius = (rRasi + rLord) / 2f
-        drawCurvedTextOnArc(
+        drawClockwiseCurvedText(
             text = rasis[i],
             center = center,
             radius = rasiRadius,
-            startAngleDeg = (-angleDegEnd - 90.0).toFloat(),
+            startAngleDeg = angleStart.toFloat(),
             sweepAngleDeg = 30f,
             textColor = textColor,
             textSizeSp = 8.5f
@@ -410,16 +408,16 @@ private fun DrawScope.drawVedicZodiacWheel(
     val uniformPlanetSize = 30.dp.toPx()
     val earthSizePx = 28.dp.toPx()
 
-    // Helper to get clockwise position from sidereal degree
+    // Helper to get CLOCKWISE position from sidereal degree starting from top North (0°)
     fun getPlanetPos(sidereal: Double, orbitRadius: Float): Offset {
-        val rad = Math.toRadians(-sidereal - 90.0)
+        val rad = Math.toRadians(sidereal - 90.0)
         return Offset(
             center.x + orbitRadius * cos(rad).toFloat(),
             center.y + orbitRadius * sin(rad).toFloat()
         )
     }
 
-    // Helper to draw planet orb + localized name text concentrically curved along the arc at exact position
+    // Helper to draw planet orb + localized name text concentrically curved along arc at exact sidereal position (CLOCKWISE)
     val drawPlanetOrbWithLabel: (Int, String, Double, Offset) -> Unit = { drawableRes, planetKey, siderealDeg, pos ->
         // 1. Draw planet orb bitmap at pos
         val bitmap = BitmapFactory.decodeResource(context.resources, drawableRes)
@@ -434,17 +432,16 @@ private fun DrawScope.drawVedicZodiacWheel(
             drawContext.canvas.nativeCanvas.drawBitmap(bitmap, srcRect, dstRect, null)
         }
 
-        // 2. Draw localized name text concentrically curved along arc at exact sidereal degree
+        // 2. Draw localized name text concentrically curved along arc CLOCKWISE
         val planetLocalizedName = context.getString(Metadata.getPlanetNameRes(planetKey))
         val dx = pos.x - center.x
         val dy = pos.y - center.y
         val dist = kotlin.math.sqrt(dx * dx + dy * dy)
 
         val sweep = 16f
-        val endDeg = siderealDeg + (sweep / 2.0)
-        val startAngle = (-endDeg - 90.0).toFloat()
+        val startAngle = siderealDeg.toFloat() - (sweep / 2f)
 
-        drawCurvedTextOnArc(
+        drawClockwiseCurvedText(
             text = planetLocalizedName,
             center = center,
             radius = dist,
@@ -528,7 +525,7 @@ private fun DrawScope.drawPlanetOrb(
     }
 }
 
-private fun DrawScope.drawCurvedTextOnArc(
+private fun DrawScope.drawClockwiseCurvedText(
     text: String,
     center: Offset,
     radius: Float,
@@ -554,10 +551,11 @@ private fun DrawScope.drawCurvedTextOnArc(
         paint.textSize = currentSp * density
     }
 
+    val canvasStartAngle = startAngleDeg - 90f
     val path = Path().apply {
         addArc(
             RectF(center.x - radius, center.y - radius, center.x + radius, center.y + radius),
-            startAngleDeg,
+            canvasStartAngle,
             sweepAngleDeg
         )
     }
