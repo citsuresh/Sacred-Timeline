@@ -6,7 +6,6 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,14 +61,14 @@ private fun DrawScope.drawVedicZodiacWheel(
     val center = Offset(size.width / 2f, size.height / 2f)
     val maxRadius = size.minDimension * 0.49f
 
-    // Refined Radii for concentric rings
+    // Radii: Narrow Nakshatra & Pada rings, perfectly balanced for centered text
     val rDegree = maxRadius
     val rOuter = maxRadius * 0.95f
-    val rNakshatra = maxRadius * 0.85f
-    val rPad = maxRadius * 0.73f
-    val rLord = maxRadius * 0.62f
-    val rRasi = maxRadius * 0.48f
-    val rInner = maxRadius * 0.26f
+    val rNakshatra = maxRadius * 0.88f // Narrow Nakshatra ring
+    val rPad = maxRadius * 0.80f       // Narrow Pada ring
+    val rLord = maxRadius * 0.68f      // Expanded
+    val rRasi = maxRadius * 0.50f      // Expanded
+    val rInner = maxRadius * 0.27f     // Expanded
 
     // Draw Concentric Circles
     val radii = listOf(rDegree, rOuter, rNakshatra, rPad, rLord, rRasi, rInner)
@@ -169,7 +168,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         val y2 = center.y + rDegree * sin(startRad).toFloat()
         drawLine(Color.Black, Offset(x1, y1), Offset(x2, y2), strokeWidth = 0.8f)
 
-        // Outer Degree Text curved along arc
+        // Outer Degree Text curved along arc (radially centered)
         val isGandantaBoundary = i == 0 || i == 8 || i == 9 || i == 17 || i == 18 || i == 26
         val degColor = if (isGandantaBoundary) Color(0xFFD32F2F) else Color(0xFF1976D2)
         val degRadius = (rDegree + rOuter) / 2f
@@ -183,7 +182,7 @@ private fun DrawScope.drawVedicZodiacWheel(
             textSizeSp = 4.0f
         )
 
-        // Nakshatra Name curved along arc
+        // Nakshatra Name curved along arc (radially centered)
         val nakColor = if (gandantaIndices.contains(i)) Color(0xFFD32F2F) else Color(0xFF1976D2)
         val nakRadius = (rNakshatra + rOuter) / 2f
         drawCurvedTextOnArc(
@@ -193,20 +192,41 @@ private fun DrawScope.drawVedicZodiacWheel(
             startAngleDeg = (-angleDegEnd - 90.0).toFloat(),
             sweepAngleDeg = sweepAngle.toFloat(),
             textColor = nakColor,
-            textSizeSp = 5.5f
+            textSizeSp = 5.2f
         )
 
-        // Padas (4 subdivisions per Nakshatra CLOCKWISE - Blue numbers)
+        // Padas (4 subdivisions per Nakshatra CLOCKWISE - Pada 1 in RED, Padas 2,3,4 in BLACK, radially centered)
+        val padSweepAngle = sweepAngle / 4.0
+        val padRadius = (rPad + rNakshatra) / 2f
+
         for (p in 0 until 4) {
-            val pAngle = angleDegStart + p * (360.0 / 108.0) + (360.0 / 216.0)
-            val pRad = Math.toRadians(pAngle - 90.0)
-            val px = center.x + ((rPad + rNakshatra) / 2f) * cos(pRad).toFloat()
-            val py = center.y + ((rPad + rNakshatra) / 2f) * sin(pRad).toFloat()
-            val padLayout = textMeasurer.measure("${p + 1}", style = TextStyle(fontSize = 5.sp, color = Color(0xFF1976D2), fontWeight = FontWeight.Bold))
-            drawText(padLayout, topLeft = Offset(px - padLayout.size.width / 2f, py - padLayout.size.height / 2f))
+            val padNum = p + 1
+            val padColor = if (padNum == 1) Color(0xFFD32F2F) else Color.Black
+
+            if (p > 0) {
+                val padDividerAngle = angleDegStart + p * padSweepAngle
+                val padDivRad = Math.toRadians(padDividerAngle - 90.0)
+                val px1 = center.x + rPad * cos(padDivRad).toFloat()
+                val py1 = center.y + rPad * sin(padDivRad).toFloat()
+                val px2 = center.x + rNakshatra * cos(padDivRad).toFloat()
+                val py2 = center.y + rNakshatra * sin(padDivRad).toFloat()
+                drawLine(Color(0xFF1976D2).copy(alpha = 0.6f), Offset(px1, py1), Offset(px2, py2), strokeWidth = 0.5f)
+            }
+
+            val pStartAngle = angleDegStart + p * padSweepAngle
+            val pEndAngle = pStartAngle + padSweepAngle
+            drawCurvedTextOnArc(
+                text = "$padNum",
+                center = center,
+                radius = padRadius,
+                startAngleDeg = (-pEndAngle - 90.0).toFloat(),
+                sweepAngleDeg = padSweepAngle.toFloat(),
+                textColor = padColor,
+                textSizeSp = 4.5f
+            )
         }
 
-        // Lord name curved along arc
+        // Lord name curved along arc (radially centered)
         val lordColor = if (gandantaIndices.contains(i)) Color(0xFF1976D2) else Color(0xFFD32F2F)
         val lordRadius = (rLord + rPad) / 2f
         drawCurvedTextOnArc(
@@ -292,7 +312,7 @@ private fun DrawScope.drawCurvedTextOnArc(
     textSizeSp: Float
 ) {
     val arcLength = radius * Math.toRadians(sweepAngleDeg.toDouble()).toFloat()
-    val maxTextWidth = arcLength * 0.85f // Leave 15% margin to avoid touching boundary lines
+    val maxTextWidth = arcLength * 0.85f
 
     var currentSp = textSizeSp
     val paint = Paint().apply {
@@ -303,7 +323,6 @@ private fun DrawScope.drawCurvedTextOnArc(
         textAlign = Paint.Align.CENTER
     }
 
-    // Auto-shrink font size if text width exceeds available arc length
     while (paint.measureText(text) > maxTextWidth && currentSp > 2.2f) {
         currentSp -= 0.3f
         paint.textSize = currentSp * density
@@ -316,7 +335,9 @@ private fun DrawScope.drawCurvedTextOnArc(
             sweepAngleDeg
         )
     }
-    drawContext.canvas.nativeCanvas.drawTextOnPath(text, path, 0f, 0f, paint)
+    // Radial vertical centering offset so text sits exactly in the middle between inner and outer ring boundaries
+    val vOffset = paint.textSize * 0.35f
+    drawContext.canvas.nativeCanvas.drawTextOnPath(text, path, 0f, vOffset, paint)
 }
 
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
