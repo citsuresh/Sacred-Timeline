@@ -497,6 +497,13 @@ fun ProfileDetailsContent(
             rasiHouse = chartResult.rasiHouse,
             title = stringResource(R.string.navamsa_chart)
         )
+
+        ZoomableChartContainer(modifier = Modifier.fillMaxWidth()) {
+            VedicZodiacWheelCanvas(
+                planetaryPositions = chartResult.rasiPositions,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     } ?: run {
         Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.no_profile_selected))

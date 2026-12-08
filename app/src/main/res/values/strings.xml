@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Sacred Timeline</string>
+    <string name="label_earth">Earth</string>
     <string name="nav_dashboard">Dashboard</string>
     <string name="nav_composite">Composite View</string>
     <string name="nav_nalla_neram">Neram</string>
@@ -1027,4 +1028,33 @@
     <string name="header_upcoming_events">Upcoming Events</string>
     <string name="header_search_results">Search Results</string>
     <string name="label_load_more">Load More</string>
+
+    <!-- Wheel Chart Shortened Star Strings -->
+    <string name="wheel_star_1">Ashwini</string>
+    <string name="wheel_star_2">Bharani</string>
+    <string name="wheel_star_3">Krittika</string>
+    <string name="wheel_star_4">Rohini</string>
+    <string name="wheel_star_5">Mrigashira</string>
+    <string name="wheel_star_6">Ardra</string>
+    <string name="wheel_star_7">Punarvasu</string>
+    <string name="wheel_star_8">Pushya</string>
+    <string name="wheel_star_9">Ashlesha</string>
+    <string name="wheel_star_10">Magha</string>
+    <string name="wheel_star_11">P.Phalguni</string>
+    <string name="wheel_star_12">U.Phalguni</string>
+    <string name="wheel_star_13">Hasta</string>
+    <string name="wheel_star_14">Chitra</string>
+    <string name="wheel_star_15">Swati</string>
+    <string name="wheel_star_16">Vishakha</string>
+    <string name="wheel_star_17">Anuradha</string>
+    <string name="wheel_star_18">Jyeshtha</string>
+    <string name="wheel_star_19">Mula</string>
+    <string name="wheel_star_20">P.Ashadha</string>
+    <string name="wheel_star_21">U.Ashadha</string>
+    <string name="wheel_star_22">Shravana</string>
+    <string name="wheel_star_23">Dhanishta</string>
+    <string name="wheel_star_24">Shatabhisha</string>
+    <string name="wheel_star_25">P.Bhadrapada</string>
+    <string name="wheel_star_26">U.Bhadrapada</string>
+    <string name="wheel_star_27">Revati</string>
 </resources>

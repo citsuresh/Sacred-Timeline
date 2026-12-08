@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">புனித காலவரிசை</string>
+    <string name="label_earth">பூமி</string>
     <string name="nav_dashboard">டாஷ்போர்டு</string>
     <string name="nav_composite">கூட்டுப் பார்வை</string>
     <string name="nav_nalla_neram">நேரம்</string>
@@ -977,4 +978,33 @@
     <string name="header_upcoming_events">வரவிருக்கும் நிகழ்வுகள்</string>
     <string name="header_search_results">தேடல் முடிவுகள்</string>
     <string name="label_load_more">மேலும் ஏற்றுக</string>
+
+    <!-- Wheel Chart Shortened Star Strings -->
+    <string name="wheel_star_1">அசுவினி</string>
+    <string name="wheel_star_2">பரணி</string>
+    <string name="wheel_star_3">கார்த்திகை</string>
+    <string name="wheel_star_4">ரோகிணி</string>
+    <string name="wheel_star_5">மிருகசீ</string>
+    <string name="wheel_star_6">திருவாதிரை</string>
+    <string name="wheel_star_7">புனர்பூசம்</string>
+    <string name="wheel_star_8">பூசம்</string>
+    <string name="wheel_star_9">ஆயில்யம்</string>
+    <string name="wheel_star_10">மகம்</string>
+    <string name="wheel_star_11">பூரம்</string>
+    <string name="wheel_star_12">உத்திரம்</string>
+    <string name="wheel_star_13">அஸ்தம்</string>
+    <string name="wheel_star_14">சித்திரை</string>
+    <string name="wheel_star_15">சுவாதி</string>
+    <string name="wheel_star_16">விசாகம்</string>
+    <string name="wheel_star_17">அனுஷம்</string>
+    <string name="wheel_star_18">கேட்டை</string>
+    <string name="wheel_star_19">மூலம்</string>
+    <string name="wheel_star_20">பூராடம்</string>
+    <string name="wheel_star_21">உத்திராடம்</string>
+    <string name="wheel_star_22">திருவோணம்</string>
+    <string name="wheel_star_23">அவிட்டம்</string>
+    <string name="wheel_star_24">சதயம்</string>
+    <string name="wheel_star_25">பூரட்டாதி</string>
+    <string name="wheel_star_26">உத்திரட்டாதி</string>
+    <string name="wheel_star_27">ரேவதி</string>
 </resources>
