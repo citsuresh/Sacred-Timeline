@@ -308,7 +308,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
-    // 2. Rashis (12 sectors CLOCKWISE starting from top North 0°: Mesham(1) at index 0, Rishabham(2) at index 1, etc.)
+    // 2. Rashis (12 sectors STRICTLY CLOCKWISE starting from top North 0°: Mesham(1) at index 0, Rishabham(2) at index 1, etc.)
     val rasis = (1..12).map { idx ->
         val resId = when (idx) {
             1 -> R.string.rasi_1
@@ -329,7 +329,7 @@ private fun DrawScope.drawVedicZodiacWheel(
     }
 
     for (i in 0 until 12) {
-        val angleStart = i * 30.0 // STRICTLY CLOCKWISE starting from top North (Mesham at 0°, Rishabham at 30°...)
+        val angleStart = i * 30.0 // STRICTLY CLOCKWISE: Mesham at 0°, Rishabham at 30°, Mithunam at 60°...
         val rasiRadius = (rRasi + rLord) / 2f
         drawClockwiseCurvedText(
             text = rasis[i],
