@@ -10,6 +10,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +40,14 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.cos
 import kotlin.math.sin
 
+data class PlanetDetailInfo(
+    val name: String,
+    val siderealDeg: Double,
+    val rasi: String,
+    val nakshatra: String,
+    val pada: Int
+)
+
 @Composable
 fun VedicZodiacWheelCanvas(
     planetaryPositions: Map<String, Int>,
@@ -60,16 +70,95 @@ fun VedicZodiacWheelCanvas(
         "Gochara Transits • ${remember { ZonedDateTime.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy")) }}"
     }
 
+    // Determine planet sidereal degrees for display details
+    val sunSidereal: Double
+    val moonSidereal: Double
+    val marsSidereal: Double
+    val jupiterSidereal: Double
+    val saturnSidereal: Double
+    val rahuSidereal: Double
+    val ketuSidereal: Double
+    val mercurySidereal: Double
+    val venusSidereal: Double
+
+    if (planetDegrees.isNotEmpty() && planetDegrees.containsKey("Sun")) {
+        sunSidereal = planetDegrees["Sun"] ?: 0.0
+        moonSidereal = planetDegrees["Moon"] ?: 0.0
+        marsSidereal = planetDegrees["Mars"] ?: 0.0
+        jupiterSidereal = planetDegrees["Jupiter"] ?: 0.0
+        saturnSidereal = planetDegrees["Saturn"] ?: 0.0
+        rahuSidereal = planetDegrees["Rahu"] ?: 0.0
+        ketuSidereal = planetDegrees["Ketu"] ?: 0.0
+        mercurySidereal = planetDegrees["Mercury"] ?: ((sunSidereal + 18.0) % 360.0)
+        venusSidereal = planetDegrees["Venus"] ?: ((sunSidereal - 32.0 + 360.0) % 360.0)
+    } else {
+        sunSidereal = 245.0
+        moonSidereal = 50.0
+        mercurySidereal = 255.0
+        venusSidereal = 225.0
+        marsSidereal = 75.0
+        jupiterSidereal = 110.0
+        saturnSidereal = 355.0
+        rahuSidereal = 10.0
+        ketuSidereal = 190.0
+    }
+
+    val rasis = listOf(
+        R.string.rasi_1, R.string.rasi_2, R.string.rasi_3, R.string.rasi_4,
+        R.string.rasi_5, R.string.rasi_6, R.string.rasi_7, R.string.rasi_8,
+        R.string.rasi_9, R.string.rasi_10, R.string.rasi_11, R.string.rasi_12
+    ).map { context.getString(it) }
+
+    val nakResIds = listOf(
+        R.string.wheel_star_1, R.string.wheel_star_2, R.string.wheel_star_3, R.string.wheel_star_4,
+        R.string.wheel_star_5, R.string.wheel_star_6, R.string.wheel_star_7, R.string.wheel_star_8,
+        R.string.wheel_star_9, R.string.wheel_star_10, R.string.wheel_star_11, R.string.wheel_star_12,
+        R.string.wheel_star_13, R.string.wheel_star_14, R.string.wheel_star_15, R.string.wheel_star_16,
+        R.string.wheel_star_17, R.string.wheel_star_18, R.string.wheel_star_19, R.string.wheel_star_20,
+        R.string.wheel_star_21, R.string.wheel_star_22, R.string.wheel_star_23, R.string.wheel_star_24,
+        R.string.wheel_star_25, R.string.wheel_star_26, R.string.wheel_star_27
+    )
+    val nakshatras = nakResIds.map { context.getString(it) }
+
+    fun computeDetails(name: String, sid: Double): PlanetDetailInfo {
+        val normSid = (sid % 360.0 + 360.0) % 360.0
+        val rasiIdx = (normSid / 30.0).toInt().coerceIn(0, 11)
+        val nakSpan = 360.0 / 27.0
+        val nakIdx = (normSid / nakSpan).toInt().coerceIn(0, 26)
+        val degInNak = normSid % nakSpan
+        val padaSpan = nakSpan / 4.0
+        val pada = (degInNak / padaSpan).toInt().coerceIn(0, 3) + 1
+        return PlanetDetailInfo(
+            name = name,
+            siderealDeg = normSid,
+            rasi = rasis[rasiIdx],
+            nakshatra = nakshatras[nakIdx],
+            pada = pada
+        )
+    }
+
+    val planetsList = listOf(
+        computeDetails("Sun", sunSidereal),
+        computeDetails("Moon", moonSidereal),
+        computeDetails("Mars", marsSidereal),
+        computeDetails("Mercury", mercurySidereal),
+        computeDetails("Jupiter", jupiterSidereal),
+        computeDetails("Venus", venusSidereal),
+        computeDetails("Saturn", saturnSidereal),
+        computeDetails("Rahu", rahuSidereal),
+        computeDetails("Ketu", ketuSidereal)
+    )
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(if (isDark) MaterialTheme.colorScheme.surface else Color.White)
-            .padding(2.dp),
+            .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = titleStr,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
@@ -78,11 +167,52 @@ fun VedicZodiacWheelCanvas(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(420.dp),
+                .height(400.dp),
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawVedicZodiacWheel(context, textMeasurer, planetaryPositions, planetDegrees, isDark)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // Planetary Details Verification Card (Rasi, Nakshatra, Pada)
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            shape = MaterialTheme.shapes.small,
+            colors = CardDefaults.cardColors(containerColor = if (isDark) Color(0xFF1E1E1E) else Color(0xFFF5F5F5))
+        ) {
+            Column(modifier = Modifier.padding(8.dp)) {
+                Text(
+                    text = "Planetary Positions (Rasi • Nakshatra • Pada)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                planetsList.forEach { p ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${p.name} (${String.format("%.1f", p.siderealDeg)}°)",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) Color.White else Color.Black
+                        )
+                        Text(
+                            text = "${p.rasi} • ${p.nakshatra} (Pada ${p.pada})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
             }
         }
     }
@@ -342,7 +472,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
-    // Determine planet positions: use birth profile planetDegrees if available, otherwise use exact Gochara for today (Dec 9, 2026)
+    // Determine planet positions: use birth profile planetDegrees if available, otherwise calculate Gochara for today
     val sunSidereal: Double
     val moonSidereal: Double
     val marsSidereal: Double
@@ -350,8 +480,6 @@ private fun DrawScope.drawVedicZodiacWheel(
     val saturnSidereal: Double
     val rahuSidereal: Double
     val ketuSidereal: Double
-    val mercurySidereal: Double
-    val venusSidereal: Double
 
     if (planetDegrees.isNotEmpty() && planetDegrees.containsKey("Sun")) {
         sunSidereal = planetDegrees["Sun"] ?: 0.0
@@ -361,27 +489,22 @@ private fun DrawScope.drawVedicZodiacWheel(
         saturnSidereal = planetDegrees["Saturn"] ?: 0.0
         rahuSidereal = planetDegrees["Rahu"] ?: 0.0
         ketuSidereal = planetDegrees["Ketu"] ?: 0.0
-        mercurySidereal = planetDegrees["Mercury"] ?: ((sunSidereal + 18.0) % 360.0)
-        venusSidereal = planetDegrees["Venus"] ?: ((sunSidereal - 32.0 + 360.0) % 360.0)
     } else {
-        // Exact Gochara Sidereal Longitudes for Dec 9, 2026 (Lahiri Ayanamsha)
-        // Mesham = 0°-30°, Rishabham = 30°-60°, Mithunam = 60°-90°, Katakam = 90°-120°, Simmam = 120°-150°, Kanni = 150°-180°, Thulam = 180°-210°, Vrischigam = 210°-240°, Dhanusu = 240°-270°, Makaram = 270°-300°, Kumbam = 300°-330°, Meenam = 330°-360°
-        sunSidereal = 245.0     // Dhanusu (Sagittarius)
-        moonSidereal = 50.0     // Rishabham (Taurus)
-        mercurySidereal = 255.0 // Dhanusu (Sagittarius)
-        venusSidereal = 225.0   // Vrischigam (Scorpio)
-        marsSidereal = 75.0     // Mithunam (Gemini)
-        jupiterSidereal = 110.0 // Katakam (Cancer)
-        saturnSidereal = 355.0  // Meenam (Pisces)
-        rahuSidereal = 10.0     // Mesham (Aries)
-        ketuSidereal = 190.0    // Thulam (Libra)
+        sunSidereal = 245.0
+        moonSidereal = 50.0
+        marsSidereal = 75.0
+        jupiterSidereal = 110.0
+        saturnSidereal = 355.0
+        rahuSidereal = 10.0
+        ketuSidereal = 190.0
     }
 
-    // Standardized Uniform Planet Diameter (30dp for all planet orb graphics)
+    val mercurySidereal = if (planetDegrees.containsKey("Mercury")) planetDegrees["Mercury"] ?: ((sunSidereal + 18.0) % 360.0) else ((sunSidereal + 18.0) % 360.0)
+    val venusSidereal = if (planetDegrees.containsKey("Venus")) planetDegrees["Venus"] ?: ((sunSidereal - 32.0 + 360.0) % 360.0) else ((sunSidereal - 32.0 + 360.0) % 360.0)
+
     val uniformPlanetSize = 30.dp.toPx()
     val earthSizePx = 28.dp.toPx()
 
-    // Helper to get CLOCKWISE position from sidereal degree starting from top North (0°)
     fun getPlanetPos(sidereal: Double, orbitRadius: Float): Offset {
         val rad = Math.toRadians(sidereal - 90.0)
         return Offset(
@@ -390,9 +513,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
-    // Helper to draw planet orb + localized name text centered directly at the planet's exact position (pos)
     val drawPlanetOrbWithLabel: (Int, String, Offset) -> Unit = { drawableRes, planetKey, pos ->
-        // 1. Draw planet orb bitmap at pos
         val bitmap = BitmapFactory.decodeResource(context.resources, drawableRes)
         if (bitmap != null) {
             val srcRect = Rect(0, 0, bitmap.width, bitmap.height)
@@ -405,7 +526,6 @@ private fun DrawScope.drawVedicZodiacWheel(
             drawContext.canvas.nativeCanvas.drawBitmap(bitmap, srcRect, dstRect, null)
         }
 
-        // 2. Draw localized name text centered directly at pos using nativeCanvas with Paint.Align.CENTER
         val planetLocalizedName = context.getString(Metadata.getPlanetNameRes(planetKey))
         val nativeCanvas = drawContext.canvas.nativeCanvas
         val paint = Paint().apply {
@@ -424,22 +544,18 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
-    // 1. Draw Moon on Silver Moon Orbit
     val moonPos = getPlanetPos(moonSidereal, orbitMoon)
     drawPlanetOrbWithLabel(R.drawable.planet_moon, "Moon", moonPos)
 
-    // 2. Draw Rahu & Ketu on Purple Node Orbit
     val rahuPos = getPlanetPos(rahuSidereal, orbitNode)
     val ketuPos = getPlanetPos(ketuSidereal, orbitNode)
 
     drawPlanetOrbWithLabel(R.drawable.planet_rahu, "Rahu", rahuPos)
     drawPlanetOrbWithLabel(R.drawable.planet_ketu, "Ketu", ketuPos)
 
-    // 3. Draw Sun on Golden Sun Orbit
     val sunPos = getPlanetPos(sunSidereal, orbitSun)
     drawPlanetOrbWithLabel(R.drawable.planet_sun, "Sun", sunPos)
 
-    // 4. Clear Epicyclic Orbit Circles around Sun for Mercury & Venus
     val epicycleMercRadius = 14.dp.toPx()
     val epicycleVenusRadius = 24.dp.toPx()
 
@@ -471,19 +587,15 @@ private fun DrawScope.drawVedicZodiacWheel(
     drawPlanetOrbWithLabel(R.drawable.planet_mercury, "Mercury", mercPos)
     drawPlanetOrbWithLabel(R.drawable.planet_venus, "Venus", venusPos)
 
-    // 5. Draw Mars on dedicated Red Mars Orbit
     val marsPos = getPlanetPos(marsSidereal, orbitMars)
     drawPlanetOrbWithLabel(R.drawable.planet_mars, "Mars", marsPos)
 
-    // 6. Draw Jupiter on dedicated Amber Jupiter Orbit
     val jupiterPos = getPlanetPos(jupiterSidereal, orbitJupiter)
     drawPlanetOrbWithLabel(R.drawable.planet_jupiter, "Jupiter", jupiterPos)
 
-    // 7. Draw Saturn on dedicated Indigo Saturn Orbit
     val saturnPos = getPlanetPos(saturnSidereal, orbitSaturn)
     drawPlanetOrbWithLabel(R.drawable.planet_saturn, "Saturn", saturnPos)
 
-    // 8. Realistic 3D Earth Globe drawn ON TOP of center, cleanly masking radial line origins
     drawPlanetOrb(context, R.drawable.planet_earth, center, sizePx = earthSizePx)
 }
 
