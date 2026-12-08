@@ -982,11 +982,11 @@
     <!-- Wheel Chart Shortened Star Strings -->
     <string name="wheel_star_1">அசுவினி</string>
     <string name="wheel_star_2">பரணி</string>
-    <string name="wheel_star_3">கார்த்திகை</string>
+    <string name="wheel_star_3">கார்த்தி</string>
     <string name="wheel_star_4">ரோகிணி</string>
     <string name="wheel_star_5">மிருகசீ</string>
     <string name="wheel_star_6">திருவாதிரை</string>
-    <string name="wheel_star_7">புனர்பூசம்</string>
+    <string name="wheel_star_7">புனர்பூ</string>
     <string name="wheel_star_8">பூசம்</string>
     <string name="wheel_star_9">ஆயில்யம்</string>
     <string name="wheel_star_10">மகம்</string>
@@ -999,12 +999,12 @@
     <string name="wheel_star_17">அனுஷம்</string>
     <string name="wheel_star_18">கேட்டை</string>
     <string name="wheel_star_19">மூலம்</string>
-    <string name="wheel_star_20">பூராடம்</string>
-    <string name="wheel_star_21">உத்திராடம்</string>
-    <string name="wheel_star_22">திருவோணம்</string>
+    <string name="wheel_star_20">பூராட</string>
+    <string name="wheel_star_21">உத்திரா</string>
+    <string name="wheel_star_22">திருவோ</string>
     <string name="wheel_star_23">அவிட்டம்</string>
     <string name="wheel_star_24">சதயம்</string>
-    <string name="wheel_star_25">பூரட்டாதி</string>
-    <string name="wheel_star_26">உத்திரட்டாதி</string>
+    <string name="wheel_star_25">பூரட்டா</string>
+    <string name="wheel_star_26">உத்திரட்</string>
     <string name="wheel_star_27">ரேவதி</string>
 </resources>

@@ -291,19 +291,30 @@ private fun DrawScope.drawCurvedTextOnArc(
     textColor: Color,
     textSizeSp: Float
 ) {
+    val arcLength = radius * Math.toRadians(sweepAngleDeg.toDouble()).toFloat()
+    val maxTextWidth = arcLength * 0.85f // Leave 15% margin to avoid touching boundary lines
+
+    var currentSp = textSizeSp
+    val paint = Paint().apply {
+        color = textColor.toArgb()
+        textSize = currentSp * density
+        isAntiAlias = true
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+
+    // Auto-shrink font size if text width exceeds available arc length
+    while (paint.measureText(text) > maxTextWidth && currentSp > 2.2f) {
+        currentSp -= 0.3f
+        paint.textSize = currentSp * density
+    }
+
     val path = Path().apply {
         addArc(
             RectF(center.x - radius, center.y - radius, center.x + radius, center.y + radius),
             startAngleDeg,
             sweepAngleDeg
         )
-    }
-    val paint = Paint().apply {
-        color = textColor.toArgb()
-        textSize = textSizeSp * density
-        isAntiAlias = true
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        textAlign = Paint.Align.CENTER
     }
     drawContext.canvas.nativeCanvas.drawTextOnPath(text, path, 0f, 0f, paint)
 }
