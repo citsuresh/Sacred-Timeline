@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.suresh.sacredtimeline.R
 import com.suresh.sacredtimeline.model.ChartStyle
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun AstroChartCanvas(
@@ -351,4 +354,131 @@ private fun getSignLordAbbr(context: Context, rasiIndex: Int): String {
     }
     val abbr = getLocalizedPlanetAbbr(context, planet)
     return "($abbr)"
+}
+
+@Composable
+fun CircularAstroChart(
+    planetaryDegrees: Map<String, Double>,
+    modifier: Modifier = Modifier,
+    title: String = "360° Circular Zodiac Chart"
+) {
+    val textMeasurer = rememberTextMeasurer()
+    val nakshatras = listOf("Ashw", "Bhar", "Krit", "Rohi", "Mrig", "Ardr", "Puna", "Push", "Ashl", "Magh", "P.Ph", "U.Ph", "Hast", "Chit", "Swat", "Vish", "Anur", "Jyes", "Mula", "P.As", "U.As", "Shra", "Dhan", "Shat", "P.Bh", "U.Bh", "Reva")
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(380.dp)
+            .background(Color.White, MaterialTheme.shapes.medium)
+            .border(1.dp, Color.Black.copy(alpha = 0.2f), MaterialTheme.shapes.medium)
+            .padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val outerRadius = size.minDimension * 0.44f
+            val midRadius = outerRadius * 0.72f
+            val innerRadius = outerRadius * 0.4f
+
+            // 1. Draw Earth in Center
+            drawCircle(color = Color(0xFF1E88E5), radius = 24f, center = center)
+            drawCircle(color = Color(0xFF43A047), radius = 15f, center = Offset(center.x - 4f, center.y - 3f))
+            drawCircle(color = Color.Black.copy(alpha = 0.8f), radius = 24f, center = center, style = Stroke(width = 2f))
+
+            // 2. Zodiac Circles
+            drawCircle(color = Color.Black.copy(alpha = 0.3f), radius = outerRadius, center = center, style = Stroke(width = 2f))
+            drawCircle(color = Color.Black.copy(alpha = 0.2f), radius = midRadius, center = center, style = Stroke(width = 1f))
+            drawCircle(color = Color.Black.copy(alpha = 0.3f), radius = innerRadius, center = center, style = Stroke(width = 1.5f))
+
+            // 3. Rasi Dividers (30 degree lines from center to outerRadius)
+            for (i in 0 until 12) {
+                val angleRad = Math.toRadians((i * 30.0) - 90.0)
+                val cx1 = center.x
+                val cy1 = center.y
+                val cx2 = center.x + outerRadius * cos(angleRad).toFloat()
+                val cy2 = center.y + outerRadius * sin(angleRad).toFloat()
+                drawLine(color = Color.Black.copy(alpha = 0.3f), start = Offset(cx1, cy1), end = Offset(cx2, cy2), strokeWidth = 1.5f)
+            }
+
+            // 4. 27 Nakshatras in Outer Circle
+            for (i in 0 until 27) {
+                val labelAngleRad = Math.toRadians((i * (360.0 / 27.0) + (360.0 / 54.0)) - 90.0)
+                val labelRadius = outerRadius * 0.90f
+                val lx = center.x + labelRadius * cos(labelAngleRad).toFloat()
+                val ly = center.y + labelRadius * sin(labelAngleRad).toFloat()
+
+                val textLayout = textMeasurer.measure(
+                    nakshatras[i],
+                    style = TextStyle(fontSize = 7.sp, color = Color.Black.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
+                )
+                drawText(
+                    textLayout,
+                    topLeft = Offset(lx - textLayout.size.width / 2f, ly - textLayout.size.height / 2f)
+                )
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val zodiacResIds = listOf(
+                R.drawable.zodiac_aries, R.drawable.zodiac_taurus, R.drawable.zodiac_gemini,
+                R.drawable.zodiac_cancer, R.drawable.zodiac_leo, R.drawable.zodiac_virgo,
+                R.drawable.zodiac_libra, R.drawable.zodiac_scorpio, R.drawable.zodiac_sagittarius,
+                R.drawable.zodiac_capricorn, R.drawable.zodiac_aquarius, R.drawable.zodiac_pisces
+            )
+            zodiacResIds.forEachIndexed { i, resId ->
+                val angleDeg = (i * 30.0 + 15.0)
+                val angleRad = Math.toRadians(angleDeg - 90.0)
+                val radiusVal = 95.dp
+                val offsetX = (radiusVal.value * cos(angleRad)).dp
+                val offsetY = (radiusVal.value * sin(angleRad)).dp
+                Box(
+                    modifier = Modifier
+                        .offset(x = offsetX - 14.dp, y = offsetY - 14.dp)
+                        .size(28.dp)
+                        .background(Color.White.copy(alpha = 0.95f), androidx.compose.foundation.shape.CircleShape)
+                        .padding(2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    androidx.compose.foundation.Image(painter = androidx.compose.ui.res.painterResource(id = resId), contentDescription = null, modifier = Modifier.fillMaxSize())
+                }
+            }
+
+            planetaryDegrees.entries.forEachIndexed { idx, (planet, _) ->
+                val angleDeg = (idx * (360.0 / planetaryDegrees.size)) + 15.0
+                val angleRad = Math.toRadians(angleDeg - 90.0)
+                val dist = (28 + (idx % 3) * 10).dp
+                val offsetX = (dist.value * cos(angleRad)).dp
+                val offsetY = (dist.value * sin(angleRad)).dp
+                Box(
+                    modifier = Modifier
+                        .offset(x = offsetX - 7.dp, y = offsetY - 7.dp)
+                        .size(14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    com.suresh.sacredtimeline.ui.dashboard.components.PlanetOrbIcon(planetName = planet, modifier = Modifier.fillMaxSize())
+                }
+            }
+        }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
+@Composable
+fun CircularAstroChartPreview() {
+    val sampleDegrees = mapOf(
+        "Sun" to 45.0,
+        "Moon" to 120.0,
+        "Mars" to 210.0,
+        "Mercury" to 30.0,
+        "Jupiter" to 300.0,
+        "Venus" to 75.0,
+        "Saturn" to 190.0,
+        "Rahu" to 260.0,
+        "Ketu" to 80.0
+    )
+    Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("360° Circular Zodiac Chart", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Black)
+        Spacer(modifier = Modifier.height(12.dp))
+        CircularAstroChart(planetaryDegrees = sampleDegrees)
+    }
 }

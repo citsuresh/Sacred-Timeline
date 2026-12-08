@@ -290,3 +290,42 @@ private fun VelDrawing(modifier: Modifier = Modifier, lightColor: Color, darkCol
         drawCircle(Color.Red, radius = 0.8.dp.toPx(), center = Offset(w * 0.5f, h * 0.40f))
     }
 }
+
+@Composable
+fun PlanetOrbIcon(planetName: String, modifier: Modifier = Modifier) {
+    val resId = when (planetName.uppercase()) {
+        "SUN" -> R.drawable.planet_sun
+        "MOON" -> R.drawable.planet_moon
+        "MARS" -> R.drawable.planet_mars
+        "MERCURY" -> R.drawable.planet_mercury
+        "JUPITER" -> R.drawable.planet_jupiter
+        "VENUS" -> R.drawable.planet_venus
+        "SATURN" -> R.drawable.planet_saturn
+        "RAHU" -> R.drawable.planet_rahu
+        "KETU" -> R.drawable.planet_ketu
+        else -> R.drawable.planet_sun
+    }
+    Image(
+        painter = painterResource(id = resId),
+        contentDescription = planetName,
+        modifier = modifier
+    )
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, backgroundColor = 0xFF101018)
+@Composable
+fun NavagrahaOrbsGalleryPreview() {
+    val planets = listOf("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu")
+    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Navagraha Planetary Orbs", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            planets.forEach { planet ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    PlanetOrbIcon(planetName = planet, modifier = Modifier.size(48.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(planet, fontSize = 11.sp, color = Color.White.copy(alpha = 0.8f))
+                }
+            }
+        }
+    }
+}
