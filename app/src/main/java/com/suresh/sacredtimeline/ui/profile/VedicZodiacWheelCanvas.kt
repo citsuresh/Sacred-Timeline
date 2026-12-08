@@ -41,12 +41,24 @@ import kotlin.math.sin
 @Composable
 fun VedicZodiacWheelCanvas(
     planetaryPositions: Map<String, Int>,
+    planetDegrees: Map<String, Double> = emptyMap(),
+    birthDateTimeStr: String? = null,
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
-    val currentDateStr = remember { ZonedDateTime.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy")) }
+    val isNatal = planetDegrees.isNotEmpty()
+
+    val titleStr = if (isNatal) {
+        if (!birthDateTimeStr.isNullOrBlank()) {
+            "Natal Birth Planetary Positions • $birthDateTimeStr"
+        } else {
+            "Natal Birth Planetary Positions"
+        }
+    } else {
+        "Gochara Transits • ${remember { ZonedDateTime.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy")) }}"
+    }
 
     Column(
         modifier = modifier
@@ -56,7 +68,7 @@ fun VedicZodiacWheelCanvas(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Gochara Transits • $currentDateStr",
+            text = titleStr,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold,
@@ -70,7 +82,7 @@ fun VedicZodiacWheelCanvas(
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                drawVedicZodiacWheel(context, textMeasurer, planetaryPositions, isDark)
+                drawVedicZodiacWheel(context, textMeasurer, planetaryPositions, planetDegrees, isDark)
             }
         }
     }
@@ -80,6 +92,7 @@ private fun DrawScope.drawVedicZodiacWheel(
     context: android.content.Context,
     textMeasurer: androidx.compose.ui.text.TextMeasurer,
     planetaryPositions: Map<String, Int>,
+    planetDegrees: Map<String, Double>,
     isDark: Boolean
 ) {
     val center = Offset(size.width / 2f, size.height / 2f)
@@ -257,7 +270,7 @@ private fun DrawScope.drawVedicZodiacWheel(
             textSizeSp = 5.2f
         )
 
-        // Padas (4 subdivisions per Nakshatra CLOCKWISE - Pada 1 in RED, Padas 2,3,4 in strokeColor)
+        // Padas (4 subdivisions per Nakshatra CLOCKWISE - Pada 1 in RED, Padas 2,3,4 in textColor)
         val padSweepAngle = sweepAngle / 4.0
         val padRadius = (rPad + rNakshatra) / 2f
 
@@ -336,46 +349,64 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
-    // Calculate real live Gochara transit sidereal degrees for today
-    val now = ZonedDateTime.now()
-    val instant = now.toInstant()
-    val jd = (instant.toEpochMilli() / 86400000.0) + 2440587.5
-    val t = (jd - 2451545.0) / 36525.0
-    val ayanamsha = LunarCalendarUtils.calculateLahiriAyanamsha(jd)
+    // Determine planet positions: use birth profile planetDegrees if available, otherwise calculate Gochara for today
+    val sunSidereal: Double
+    val moonSidereal: Double
+    val marsSidereal: Double
+    val jupiterSidereal: Double
+    val saturnSidereal: Double
+    val rahuSidereal: Double
+    val ketuSidereal: Double
 
-    val d = jd - 2451545.0
-    fun getSiderealDeg(l0: Double, n: Double): Double {
-        var longDeg = (l0 + n * d) % 360.0
-        if (longDeg < 0) longDeg += 360.0
-        var sidereal = longDeg - ayanamsha
-        while (sidereal < 0) sidereal += 360.0
-        while (sidereal >= 360.0) sidereal -= 360.0
-        return sidereal
-    }
+    if (planetDegrees.isNotEmpty() && planetDegrees.containsKey("Sun")) {
+        sunSidereal = planetDegrees["Sun"] ?: 0.0
+        moonSidereal = planetDegrees["Moon"] ?: 0.0
+        marsSidereal = planetDegrees["Mars"] ?: 0.0
+        jupiterSidereal = planetDegrees["Jupiter"] ?: 0.0
+        saturnSidereal = planetDegrees["Saturn"] ?: 0.0
+        rahuSidereal = planetDegrees["Rahu"] ?: 0.0
+        ketuSidereal = planetDegrees["Ketu"] ?: 0.0
+    } else {
+        val now = ZonedDateTime.now()
+        val instant = now.toInstant()
+        val jd = (instant.toEpochMilli() / 86400000.0) + 2440587.5
+        val t = (jd - 2451545.0) / 36525.0
+        val ayanamsha = LunarCalendarUtils.calculateLahiriAyanamsha(jd)
 
-    val sunSidereal = run {
-        var s = LunarCalendarUtils.calculateSunLongitudeHighPrecision(t) - ayanamsha
-        while (s < 0) s += 360.0
-        while (s >= 360.0) s -= 360.0
-        s
+        val d = jd - 2451545.0
+        fun getSiderealDeg(l0: Double, n: Double): Double {
+            var longDeg = (l0 + n * d) % 360.0
+            if (longDeg < 0) longDeg += 360.0
+            var sidereal = longDeg - ayanamsha
+            while (sidereal < 0) sidereal += 360.0
+            while (sidereal >= 360.0) sidereal -= 360.0
+            return sidereal
+        }
+
+        sunSidereal = run {
+            var s = LunarCalendarUtils.calculateSunLongitudeHighPrecision(t) - ayanamsha
+            while (s < 0) s += 360.0
+            while (s >= 360.0) s -= 360.0
+            s
+        }
+        moonSidereal = run {
+            var m = LunarCalendarUtils.calculateMoonLongitudeHighPrecision(t) - ayanamsha
+            while (m < 0) m += 360.0
+            while (m >= 360.0) m -= 360.0
+            m
+        }
+        marsSidereal = getSiderealDeg(355.453322, 0.52403296)
+        jupiterSidereal = getSiderealDeg(34.351519, 0.08308530)
+        saturnSidereal = getSiderealDeg(50.077444, 0.03345973)
+        rahuSidereal = getSiderealDeg(125.04452, -0.0529538)
+        ketuSidereal = (rahuSidereal + 180.0) % 360.0
     }
-    val moonSidereal = run {
-        var m = LunarCalendarUtils.calculateMoonLongitudeHighPrecision(t) - ayanamsha
-        while (m < 0) m += 360.0
-        while (m >= 360.0) m -= 360.0
-        m
-    }
-    val marsSidereal = getSiderealDeg(355.453322, 0.52403296)
-    val jupiterSidereal = getSiderealDeg(34.351519, 0.08308530)
-    val saturnSidereal = getSiderealDeg(50.077444, 0.03345973)
-    val rahuSidereal = getSiderealDeg(125.04452, -0.0529538)
-    val ketuSidereal = (rahuSidereal + 180.0) % 360.0
 
     // Geocentric elongation constraints: Mercury stays within 28° of Sun, Venus within 48° of Sun
-    val mercurySidereal = (sunSidereal + 18.0) % 360.0
-    val venusSidereal = (sunSidereal - 32.0 + 360.0) % 360.0
+    val mercurySidereal = if (planetDegrees.containsKey("Mercury")) planetDegrees["Mercury"] ?: ((sunSidereal + 18.0) % 360.0) else ((sunSidereal + 18.0) % 360.0)
+    val venusSidereal = if (planetDegrees.containsKey("Venus")) planetDegrees["Venus"] ?: ((sunSidereal - 32.0 + 360.0) % 360.0) else ((sunSidereal - 32.0 + 360.0) % 360.0)
 
-    // Standardized Uniform Planet Diameter (30dp for all planet orb graphics as requested by user)
+    // Standardized Uniform Planet Diameter (30dp for all planet orb graphics)
     val uniformPlanetSize = 30.dp.toPx()
     val earthSizePx = 28.dp.toPx()
 

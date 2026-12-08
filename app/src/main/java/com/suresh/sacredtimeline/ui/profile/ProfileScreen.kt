@@ -498,10 +498,15 @@ fun ProfileDetailsContent(
             title = stringResource(R.string.navamsa_chart)
         )
 
+        val formattedDate = formatDisplayDate(p.birthDate, dateFormat)
+        val formattedTime = formatDisplayTime(p.birthTime, is24Hour)
+        val birthDateTimeStr = "$formattedDate $formattedTime"
+
         ZoomableChartContainer(modifier = Modifier.fillMaxWidth()) {
             VedicZodiacWheelCanvas(
                 planetaryPositions = chartResult.rasiPositions,
                 planetDegrees = chartResult.planetDegrees,
+                birthDateTimeStr = birthDateTimeStr,
                 modifier = Modifier.fillMaxWidth()
             )
         }
