@@ -89,18 +89,18 @@ fun VedicZodiacWheelCanvas(
         saturnSidereal = planetDegrees["Saturn"] ?: 0.0
         rahuSidereal = planetDegrees["Rahu"] ?: 0.0
         ketuSidereal = planetDegrees["Ketu"] ?: 0.0
-        mercurySidereal = planetDegrees["Mercury"] ?: ((sunSidereal + 18.0) % 360.0)
-        venusSidereal = planetDegrees["Venus"] ?: ((sunSidereal - 32.0 + 360.0) % 360.0)
+        mercurySidereal = planetDegrees["Mercury"] ?: ((sunSidereal + 10.0) % 360.0)
+        venusSidereal = planetDegrees["Venus"] ?: ((sunSidereal - 20.0 + 360.0) % 360.0)
     } else {
-        sunSidereal = 245.0
-        moonSidereal = 50.0
-        mercurySidereal = 255.0
-        venusSidereal = 225.0
-        marsSidereal = 75.0
-        jupiterSidereal = 110.0
-        saturnSidereal = 355.0
-        rahuSidereal = 10.0
-        ketuSidereal = 190.0
+        sunSidereal = 245.0      // Dhanusu
+        moonSidereal = 50.0      // Rishabham
+        mercurySidereal = 255.0  // Dhanusu
+        venusSidereal = 225.0    // Vrischigam
+        marsSidereal = 75.0      // Mithunam
+        jupiterSidereal = 110.0  // Katakam
+        saturnSidereal = 355.0   // Meenam
+        rahuSidereal = 10.0      // Mesham
+        ketuSidereal = 190.0     // Thulam
     }
 
     val rasis = listOf(
@@ -498,16 +498,6 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
-    // Helper to derive sidereal degree from pos
-    fun posToSidereal(pos: Offset): Double {
-        val dx = pos.x - center.x
-        val dy = pos.y - center.y
-        val angleRad = Math.atan2(dy.toDouble(), dx.toDouble())
-        var deg = Math.toDegrees(angleRad) + 90.0
-        if (deg < 0.0) deg += 360.0
-        return deg
-    }
-
     // Helper to draw planet orb + localized name text concentrically curved along arc at exact sidereal position
     val drawPlanetOrbWithLabel: (Int, String, Double, Offset) -> Unit = { drawableRes, planetKey, siderealDeg, pos ->
         // 1. Draw planet orb bitmap at pos
@@ -558,7 +548,7 @@ private fun DrawScope.drawVedicZodiacWheel(
     val sunPos = getPlanetPos(sunSidereal, orbitSun)
     drawPlanetOrbWithLabel(R.drawable.planet_sun, "Sun", sunSidereal, sunPos)
 
-    // 4. Clear Epicyclic Orbit Circles around Sun for Mercury & Venus
+    // 4. Clear Epicycle Orbit Circles around Sun for Mercury & Venus
     val epicycleMercRadius = 14.dp.toPx()
     val epicycleVenusRadius = 24.dp.toPx()
 
@@ -587,8 +577,8 @@ private fun DrawScope.drawVedicZodiacWheel(
         sunPos.y + epicycleVenusRadius * sin(venusAngleRad).toFloat()
     )
 
-    drawPlanetOrbWithLabel(R.drawable.planet_mercury, "Mercury", posToSidereal(mercPos), mercPos)
-    drawPlanetOrbWithLabel(R.drawable.planet_venus, "Venus", posToSidereal(venusPos), venusPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_mercury, "Mercury", mercurySidereal, mercPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_venus, "Venus", venusSidereal, venusPos)
 
     // 5. Draw Mars on dedicated Red Mars Orbit
     val marsPos = getPlanetPos(marsSidereal, orbitMars)
