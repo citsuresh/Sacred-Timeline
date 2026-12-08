@@ -28,7 +28,7 @@ class RemindersRepository(private val context: Context) {
             if (!file.exists()) return emptyList()
             val content = file.readText()
             val container = json.decodeFromString<RemindersContainer>(content)
-            container.reminders
+            container.reminders.map { it.copy(eventTitle = it.eventTitle.trim()) }
         } catch (e: Exception) {
             e.printStackTrace()
             emptyList()

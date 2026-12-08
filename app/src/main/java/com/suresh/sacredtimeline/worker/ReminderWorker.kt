@@ -33,10 +33,119 @@ class ReminderWorker(
         const val KEY_REMINDER_TYPE = "key_reminder_type"
 
         fun scheduleReminder(context: Context, reminder: Reminder) {
-            val triggerMillis = reminder.triggerTime.toEpochMilli()
-            val delayMillis = triggerMillis - System.currentTimeMillis()
+            var targetReminder = reminder
+            var triggerMillis = targetReminder.triggerTime.toEpochMilli()
+            var delayMillis = triggerMillis - System.currentTimeMillis()
             if (delayMillis <= 0) {
-                return // Do not schedule past reminders
+                if (targetReminder.isRecurring) {
+                    val today = LocalDate.now()
+                    val nextDate = when (targetReminder.eventCategory.uppercase()) {
+                        "TAMIL_FESTIVAL" -> {
+                            if (targetReminder.eventTitle.contains("1st of Every Tamil Month")) {
+                                var found = today.plusDays(1)
+                                for (i in 0..35) {
+                                    val testDate = today.plusDays(1 + i.toLong())
+                                    try {
+                                        if (com.suresh.sacredtimeline.logic.TamilCalendarUtils.getTamilDate(testDate).day == 1) {
+                                            found = testDate
+                                            break
+                                        }
+                                    } catch (_: Exception) {}
+                                }
+                                found
+                            } else {
+                                today.plusYears(1)
+                            }
+                        }
+                        "CUSTOM" -> {
+                            today.plusYears(1)
+                        }
+                        "TITHI" -> {
+                            var foundDate = today.plusDays(1)
+                            for (i in 1..40) {
+                                val testDate = today.plusDays(i.toLong())
+                                try {
+                                    val lunarInfo = com.suresh.sacredtimeline.logic.LunarCalendarUtils.getLunarDayInfo(testDate)
+                                    if (lunarInfo.tithis.any { context.getString(it.resId).equals(targetReminder.eventTitle, ignoreCase = true) || targetReminder.eventTitle.contains(context.getString(it.resId), ignoreCase = true) }) {
+                                        foundDate = testDate
+                                        break
+                                    }
+                                } catch (_: Exception) {}
+                            }
+                            foundDate
+                        }
+                        "NAKSHATRA" -> {
+                            var foundDate = today.plusDays(1)
+                            for (i in 1..35) {
+                                val testDate = today.plusDays(i.toLong())
+                                try {
+                                    val lunarInfo = com.suresh.sacredtimeline.logic.LunarCalendarUtils.getLunarDayInfo(testDate)
+                                    if (lunarInfo.nakshatras.any { context.getString(it.resId).equals(targetReminder.eventTitle, ignoreCase = true) || targetReminder.eventTitle.contains(context.getString(it.resId), ignoreCase = true) }) {
+                                        foundDate = testDate
+                                        break
+                                    }
+                                } catch (_: Exception) {}
+                            }
+                            foundDate
+                        }
+                        "CHANDRASHTAMAM" -> {
+                            var foundDate = today.plusDays(1)
+                            for (i in 1..35) {
+                                val testDate = today.plusDays(i.toLong())
+                                try {
+                                    com.suresh.sacredtimeline.logic.LunarCalendarUtils.getMoonRasiInfo(testDate)
+                                    if (targetReminder.eventTitle.contains("Chandrashtamam", ignoreCase = true)) {
+                                        foundDate = testDate
+                                        break
+                                    }
+                                } catch (_: Exception) {}
+                            }
+                            foundDate
+                        }
+                        else -> {
+                            today.plusDays(1)
+                        }
+                    }
+
+                    val zoneId = ZoneId.systemDefault()
+                    val resolvedStartTime = try {
+                        when (targetReminder.eventCategory.uppercase()) {
+                            "NAKSHATRA" -> {
+                                val lunarInfo = com.suresh.sacredtimeline.logic.LunarCalendarUtils.getLunarDayInfo(nextDate, "AMANTA")
+                                lunarInfo.nakshatras.find { context.getString(it.resId).equals(targetReminder.eventTitle, ignoreCase = true) || targetReminder.eventTitle.contains(context.getString(it.resId), ignoreCase = true) }?.startTime?.atZone(zoneId)?.toLocalTime()
+                            }
+                            "TITHI" -> {
+                                val lunarInfo = com.suresh.sacredtimeline.logic.LunarCalendarUtils.getLunarDayInfo(nextDate, "AMANTA")
+                                lunarInfo.tithis.find { context.getString(it.resId).equals(targetReminder.eventTitle, ignoreCase = true) || targetReminder.eventTitle.contains(context.getString(it.resId), ignoreCase = true) }?.startTime?.atZone(zoneId)?.toLocalTime()
+                            }
+                            else -> null
+                        }
+                    } catch (_: Exception) { null } ?: try { LocalTime.parse(targetReminder.timeDisplay, DateTimeFormatter.ofPattern("hh:mm a")) } catch (_: Exception) { LocalTime.of(6, 0) }
+
+                    val triggerDateTime = when (targetReminder.reminderType) {
+                        ReminderType.START_RELATIVE, ReminderType.END_RELATIVE -> {
+                            nextDate.atTime(resolvedStartTime).minusDays(targetReminder.offsetDays.toLong()).minusHours(targetReminder.offsetHours.toLong()).minusMinutes(targetReminder.offsetMinutes.toLong())
+                        }
+                        ReminderType.CUSTOM_ABSOLUTE -> {
+                            val ct = try { LocalTime.parse(targetReminder.timeDisplay) } catch (_: Exception) { resolvedStartTime }
+                            nextDate.minusDays(targetReminder.offsetDays.toLong()).atTime(ct)
+                        }
+                    }
+                    val nextTrigger = triggerDateTime.atZone(zoneId).toInstant()
+                    val newTimeDisplay = resolvedStartTime.format(DateTimeFormatter.ofPattern("hh:mm a"))
+
+                    targetReminder = targetReminder.copy(
+                        eventDate = nextDate,
+                        triggerTime = nextTrigger,
+                        timeDisplay = newTimeDisplay
+                    )
+                    RemindersRepository(context).addReminder(targetReminder)
+                    triggerMillis = targetReminder.triggerTime.toEpochMilli()
+                    delayMillis = triggerMillis - System.currentTimeMillis()
+                    if (delayMillis <= 0) return
+                } else {
+                    return // Do not schedule past non-recurring reminders
+                }
             }
 
             val inputData = workDataOf(
