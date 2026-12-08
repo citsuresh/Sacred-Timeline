@@ -53,14 +53,14 @@ private fun DrawScope.drawVedicZodiacWheel(
     val center = Offset(size.width / 2f, size.height / 2f)
     val maxRadius = size.minDimension * 0.49f
 
-    // Refined Radii for concentric rings
+    // Radii: Narrower Nakshatra ring (rNakshatra closer to rOuter), expanded inner circles
     val rDegree = maxRadius
-    val rOuter = maxRadius * 0.95f // Thinner degree ring
-    val rNakshatra = maxRadius * 0.85f // Expanded
-    val rPad = maxRadius * 0.73f      // Expanded
-    val rLord = maxRadius * 0.61f     // Expanded
-    val rRasi = maxRadius * 0.48f     // Expanded
-    val rInner = maxRadius * 0.26f    // Expanded
+    val rOuter = maxRadius * 0.95f
+    val rNakshatra = maxRadius * 0.88f // Narrower Nakshatra ring
+    val rPad = maxRadius * 0.76f      // Expanded
+    val rLord = maxRadius * 0.64f     // Expanded
+    val rRasi = maxRadius * 0.49f     // Expanded
+    val rInner = maxRadius * 0.27f    // Expanded
 
     // Draw Concentric Circles
     val radii = listOf(rDegree, rOuter, rNakshatra, rPad, rLord, rRasi, rInner)
@@ -68,7 +68,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         drawCircle(color = Color.Black, radius = r, center = center, style = Stroke(width = 1.0f))
     }
 
-    // List of Gandanta Nakshatra indices (0=Ashwani, 8=Ashlesha, 9=Magha, 17=Jyeshtha, 18=Mula, 26=Revati)
+    // List of Gandanta Nakshatra indices (0=Ashwini, 8=Ashlesha, 9=Magha, 17=Jyeshtha, 18=Mula, 26=Revati)
     val gandantaIndices = setOf(0, 8, 9, 17, 18, 26)
 
     // 0. Gandanta Red Hatched / Translucent Fill in Outer Nakshatra Ring
@@ -98,17 +98,18 @@ private fun DrawScope.drawVedicZodiacWheel(
     val top0Layout = textMeasurer.measure("0°", style = TextStyle(fontSize = 4.5.sp, color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold))
     drawText(top0Layout, topLeft = Offset(center.x - top0Layout.size.width / 2f, center.y - rDegree + 1f))
 
-    // Exact degree labels for the 27 Nakshatra sectors (ending degree of each sector)
+    // Exact degree labels for the 27 Nakshatra sectors
     val degreeStrings = listOf(
         "13°-20'", "26°-40'", "40°", "53°-20'", "66°-40'", "80°", "93°-20'", "106°-40'", "120°",
         "133°-20'", "146°-40'", "160°", "173°-20'", "186°-40'", "200°", "213°-20'", "226°-40'", "240°",
         "253°-20'", "266°-40'", "280°", "293°-20'", "306°-40'", "320°", "333°-20'", "346°-40'", "360°"
     )
 
+    // Standardized app Nakshatra names
     val nakshatras = listOf(
-        "Ashwani", "Bharani", "Kritika", "Rohini", "Mrigasira", "Aridra", "Punarvasu", "Pushya", "Ashlesha",
-        "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha",
-        "Mula", "Purva Ashada", "Uttara Ashada", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"
+        "Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha",
+        "Magha", "P.Phalguni", "U.Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha",
+        "Mula", "P.Ashadha", "U.Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "P.Bhadrapada", "U.Bhadrapada", "Revati"
     )
     val nakshatraLords = listOf(
         "Ketu", "Budh", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Sani", "Venus",
@@ -130,24 +131,30 @@ private fun DrawScope.drawVedicZodiacWheel(
         val y2 = center.y + rDegree * sin(startRad).toFloat()
         drawLine(Color.Black, Offset(x1, y1), Offset(x2, y2), strokeWidth = 0.8f)
 
-        // Outer Degree Text centered over Nakshatra sector midpoint (tangent along arc, facing inward)
+        // Outer Degree Text centered directly over Nakshatra sector midpoint
         val tx = center.x + ((rDegree + rOuter) / 2f) * cos(angleRad).toFloat()
         val ty = center.y + ((rDegree + rOuter) / 2f) * sin(angleRad).toFloat()
         val isGandantaBoundary = i == 0 || i == 8 || i == 9 || i == 17 || i == 18 || i == 26
         val degColor = if (isGandantaBoundary) Color(0xFFD32F2F) else Color(0xFF1976D2)
         val degLayout = textMeasurer.measure(degreeStrings[i], style = TextStyle(fontSize = 4.sp, color = degColor, fontWeight = FontWeight.Bold))
 
-        rotate(degrees = midAngleDeg.toFloat(), pivot = Offset(tx, ty)) {
+        var degRot = midAngleDeg.toFloat()
+        if (degRot > 90f && degRot < 270f) degRot += 180f
+
+        rotate(degrees = degRot, pivot = Offset(tx, ty)) {
             drawText(degLayout, topLeft = Offset(tx - degLayout.size.width / 2f, ty - degLayout.size.height / 2f))
         }
 
-        // Nakshatra Name (Tangent along arc facing inward)
+        // Nakshatra Name in narrower ring
         val lx = center.x + ((rNakshatra + rOuter) / 2f) * cos(angleRad).toFloat()
         val ly = center.y + ((rNakshatra + rOuter) / 2f) * sin(angleRad).toFloat()
         val nakColor = if (gandantaIndices.contains(i)) Color(0xFFD32F2F) else Color(0xFF1976D2)
-        val textLayout = textMeasurer.measure(nakshatras[i % nakshatras.size], style = TextStyle(fontSize = 6.sp, color = nakColor, fontWeight = FontWeight.Bold))
+        val textLayout = textMeasurer.measure(nakshatras[i % nakshatras.size], style = TextStyle(fontSize = 5.5.sp, color = nakColor, fontWeight = FontWeight.Bold))
 
-        rotate(degrees = midAngleDeg.toFloat(), pivot = Offset(lx, ly)) {
+        var textRot = midAngleDeg.toFloat()
+        if (textRot > 90f && textRot < 270f) textRot += 180f
+
+        rotate(degrees = textRot, pivot = Offset(lx, ly)) {
             drawText(textLayout, topLeft = Offset(lx - textLayout.size.width / 2f, ly - textLayout.size.height / 2f))
         }
 
@@ -159,7 +166,9 @@ private fun DrawScope.drawVedicZodiacWheel(
             val py = center.y + ((rPad + rNakshatra) / 2f) * sin(pRad).toFloat()
             val padLayout = textMeasurer.measure("${p + 1}", style = TextStyle(fontSize = 5.sp, color = Color(0xFF1976D2), fontWeight = FontWeight.Bold))
 
-            rotate(degrees = pAngle.toFloat(), pivot = Offset(px, py)) {
+            var padRot = pAngle.toFloat()
+            if (padRot > 90f && padRot < 270f) padRot += 180f
+            rotate(degrees = padRot, pivot = Offset(px, py)) {
                 drawText(padLayout, topLeft = Offset(px - padLayout.size.width / 2f, py - padLayout.size.height / 2f))
             }
         }
@@ -170,7 +179,9 @@ private fun DrawScope.drawVedicZodiacWheel(
         val lordColor = if (gandantaIndices.contains(i)) Color(0xFF1976D2) else Color(0xFFD32F2F)
         val lordLayout = textMeasurer.measure(nakshatraLords[i], style = TextStyle(fontSize = 5.sp, color = lordColor, fontWeight = FontWeight.Bold))
 
-        rotate(degrees = midAngleDeg.toFloat(), pivot = Offset(lox, loy)) {
+        var lordRot = midAngleDeg.toFloat()
+        if (lordRot > 90f && lordRot < 270f) lordRot += 180f
+        rotate(degrees = lordRot, pivot = Offset(lox, loy)) {
             drawText(lordLayout, topLeft = Offset(lox - lordLayout.size.width / 2f, loy - lordLayout.size.height / 2f))
         }
     }
@@ -194,7 +205,9 @@ private fun DrawScope.drawVedicZodiacWheel(
         val ry = center.y + ((rRasi + rLord) / 2f) * sin(rAngleRad).toFloat()
         val rasiLayout = textMeasurer.measure(rasis[i], style = TextStyle(fontSize = 10.sp, color = Color.Black, fontWeight = FontWeight.Bold))
 
-        rotate(degrees = midRasiDeg.toFloat(), pivot = Offset(rx, ry)) {
+        var rasiRot = midRasiDeg.toFloat()
+        if (rasiRot > 90f && rasiRot < 270f) rasiRot += 180f
+        rotate(degrees = rasiRot, pivot = Offset(rx, ry)) {
             drawText(rasiLayout, topLeft = Offset(rx - rasiLayout.size.width / 2f, ry - rasiLayout.size.height / 2f))
         }
     }
