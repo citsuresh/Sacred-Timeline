@@ -53,14 +53,14 @@ private fun DrawScope.drawVedicZodiacWheel(
     val center = Offset(size.width / 2f, size.height / 2f)
     val maxRadius = size.minDimension * 0.49f
 
-    // Refined Radii for concentric rings
+    // Radii: Narrower outer degree ring (rOuter closer to rDegree), expanded inner circles for more space
     val rDegree = maxRadius
-    val rOuter = maxRadius * 0.92f
-    val rNakshatra = maxRadius * 0.81f
-    val rPad = maxRadius * 0.69f
-    val rLord = maxRadius * 0.58f
-    val rRasi = maxRadius * 0.45f
-    val rInner = maxRadius * 0.24f
+    val rOuter = maxRadius * 0.96f // Narrow outer degree channel
+    val rNakshatra = maxRadius * 0.86f // Expanded
+    val rPad = maxRadius * 0.74f      // Expanded
+    val rLord = maxRadius * 0.62f     // Expanded
+    val rRasi = maxRadius * 0.48f     // Expanded
+    val rInner = maxRadius * 0.26f    // Expanded
 
     // Draw Concentric Circles
     val radii = listOf(rDegree, rOuter, rNakshatra, rPad, rLord, rRasi, rInner)
@@ -122,7 +122,7 @@ private fun DrawScope.drawVedicZodiacWheel(
         val midAngleDeg = (angleDegStart + angleDegEnd) / 2.0
         val angleRad = Math.toRadians(midAngleDeg - 90.0)
 
-        // Draw radial line for Nakshatra boundary extending ALL THE WAY through the degree circle (from rLord to rDegree)
+        // Draw radial line for Nakshatra boundary in outer rings (from rLord to rOuter)
         val startRad = Math.toRadians(angleDegStart - 90.0)
         val x1 = center.x + rLord * cos(startRad).toFloat()
         val y1 = center.y + rLord * sin(startRad).toFloat()
@@ -130,12 +130,12 @@ private fun DrawScope.drawVedicZodiacWheel(
         val y2 = center.y + rDegree * sin(startRad).toFloat()
         drawLine(Color.Black, Offset(x1, y1), Offset(x2, y2), strokeWidth = 0.8f)
 
-        // Outer Degree Text centered directly over Nakshatra sector midpoint (matching reference image)
+        // Outer Degree Text centered directly over Nakshatra sector midpoint in thin degree ring
         val tx = center.x + ((rDegree + rOuter) / 2f) * cos(angleRad).toFloat()
         val ty = center.y + ((rDegree + rOuter) / 2f) * sin(angleRad).toFloat()
         val isGandantaBoundary = i == 0 || i == 8 || i == 9 || i == 17 || i == 18 || i == 26
         val degColor = if (isGandantaBoundary) Color(0xFFD32F2F) else Color(0xFF1976D2)
-        val degLayout = textMeasurer.measure(degreeStrings[i], style = TextStyle(fontSize = 4.5.sp, color = degColor, fontWeight = FontWeight.Bold))
+        val degLayout = textMeasurer.measure(degreeStrings[i], style = TextStyle(fontSize = 3.8.sp, color = degColor, fontWeight = FontWeight.Bold))
 
         var degRot = midAngleDeg.toFloat()
         if (degRot > 90f && degRot < 270f) degRot += 180f
