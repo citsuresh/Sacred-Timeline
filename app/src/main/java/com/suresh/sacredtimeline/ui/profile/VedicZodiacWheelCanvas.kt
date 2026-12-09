@@ -89,18 +89,18 @@ fun VedicZodiacWheelCanvas(
         saturnSidereal = planetDegrees["Saturn"] ?: 0.0
         rahuSidereal = planetDegrees["Rahu"] ?: 0.0
         ketuSidereal = planetDegrees["Ketu"] ?: 0.0
-        mercurySidereal = planetDegrees["Mercury"] ?: ((sunSidereal + 10.0) % 360.0)
-        venusSidereal = planetDegrees["Venus"] ?: ((sunSidereal - 20.0 + 360.0) % 360.0)
+        mercurySidereal = planetDegrees["Mercury"] ?: ((sunSidereal + 18.0) % 360.0)
+        venusSidereal = planetDegrees["Venus"] ?: ((sunSidereal - 32.0 + 360.0) % 360.0)
     } else {
-        sunSidereal = 245.0      // Dhanusu
-        moonSidereal = 50.0      // Rishabham
-        mercurySidereal = 255.0  // Dhanusu
-        venusSidereal = 225.0    // Vrischigam
-        marsSidereal = 75.0      // Mithunam
-        jupiterSidereal = 110.0  // Katakam
-        saturnSidereal = 355.0   // Meenam
-        rahuSidereal = 10.0      // Mesham
-        ketuSidereal = 190.0     // Thulam
+        sunSidereal = 245.0
+        moonSidereal = 50.0
+        mercurySidereal = 255.0
+        venusSidereal = 225.0
+        marsSidereal = 75.0
+        jupiterSidereal = 110.0
+        saturnSidereal = 355.0
+        rahuSidereal = 10.0
+        ketuSidereal = 190.0
     }
 
     val rasis = listOf(
@@ -498,8 +498,22 @@ private fun DrawScope.drawVedicZodiacWheel(
         )
     }
 
+    // Helper to draw alignment ray from center through true sidereal degree out to rDegree
+    val drawAlignmentRay: (Double, Color) -> Unit = { siderealDeg, rayColor ->
+        val endPos = getPlanetPos(siderealDeg, rDegree)
+        drawLine(
+            color = rayColor.copy(alpha = 0.5f),
+            start = center,
+            end = endPos,
+            strokeWidth = 0.8f
+        )
+    }
+
     // Helper to draw planet orb + localized name text concentrically curved along arc at exact sidereal position
-    val drawPlanetOrbWithLabel: (Int, String, Double, Offset) -> Unit = { drawableRes, planetKey, siderealDeg, pos ->
+    val drawPlanetOrbWithLabel: (Int, String, Double, Offset, Color) -> Unit = { drawableRes, planetKey, siderealDeg, pos, rayColor ->
+        // 0. Draw verification ray from center through true sidereal degree out to Nakshatra/Pada boundary
+        drawAlignmentRay(siderealDeg, rayColor)
+
         // 1. Draw planet orb bitmap at pos
         val bitmap = BitmapFactory.decodeResource(context.resources, drawableRes)
         if (bitmap != null) {
@@ -535,18 +549,18 @@ private fun DrawScope.drawVedicZodiacWheel(
 
     // 1. Draw Moon on Silver Moon Orbit
     val moonPos = getPlanetPos(moonSidereal, orbitMoon)
-    drawPlanetOrbWithLabel(R.drawable.planet_moon, "Moon", moonSidereal, moonPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_moon, "Moon", moonSidereal, moonPos, Color.Red)
 
     // 2. Draw Rahu & Ketu on Purple Node Orbit
     val rahuPos = getPlanetPos(rahuSidereal, orbitNode)
     val ketuPos = getPlanetPos(ketuSidereal, orbitNode)
 
-    drawPlanetOrbWithLabel(R.drawable.planet_rahu, "Rahu", rahuSidereal, rahuPos)
-    drawPlanetOrbWithLabel(R.drawable.planet_ketu, "Ketu", ketuSidereal, ketuPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_rahu, "Rahu", rahuSidereal, rahuPos, Color.Magenta)
+    drawPlanetOrbWithLabel(R.drawable.planet_ketu, "Ketu", ketuSidereal, ketuPos, Color.Magenta)
 
     // 3. Draw Sun on Golden Sun Orbit
     val sunPos = getPlanetPos(sunSidereal, orbitSun)
-    drawPlanetOrbWithLabel(R.drawable.planet_sun, "Sun", sunSidereal, sunPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_sun, "Sun", sunSidereal, sunPos, Color(0xFFFFB300))
 
     // 4. Clear Epicycle Orbit Circles around Sun for Mercury & Venus
     val epicycleMercRadius = 14.dp.toPx()
@@ -565,32 +579,71 @@ private fun DrawScope.drawVedicZodiacWheel(
         style = Stroke(width = 0.8f)
     )
 
-    val mercAngleRad = Math.toRadians(mercurySidereal - 90.0)
-    val venusAngleRad = Math.toRadians(venusSidereal - 90.0)
+    // ANALYTICAL RAY-CIRCLE INTERSECTION SOLVER:
+    // To place Mercury and Venus EXACTLY at the intersection of the radial line from Earth (at angle siderealDeg)
+    // and their orbit circle around the Sun (center sunPos, radius r), we solve the vector ray-circle equation:
+    fun getRayCircleIntersection(
+        center: Offset,
+        sunPos: Offset,
+        siderealDeg: Double,
+        radius: Float
+    ): Offset {
+        val rad = Math.toRadians(siderealDeg - 90.0)
+        val ux = cos(rad).toDouble()
+        val uy = sin(rad).toDouble()
 
-    val mercPos = Offset(
-        sunPos.x + epicycleMercRadius * cos(mercAngleRad).toFloat(),
-        sunPos.y + epicycleMercRadius * sin(mercAngleRad).toFloat()
-    )
-    val venusPos = Offset(
-        sunPos.x + epicycleVenusRadius * cos(venusAngleRad).toFloat(),
-        sunPos.y + epicycleVenusRadius * sin(venusAngleRad).toFloat()
-    )
+        val vx = (sunPos.x - center.x).toDouble()
+        val vy = (sunPos.y - center.y).toDouble()
 
-    drawPlanetOrbWithLabel(R.drawable.planet_mercury, "Mercury", mercurySidereal, mercPos)
-    drawPlanetOrbWithLabel(R.drawable.planet_venus, "Venus", venusSidereal, venusPos)
+        // Ray equation: P(t) = center + u * t
+        // Circle equation: ||P - sunPos||^2 = r^2
+        // Let W = center - sunPos
+        val wx = (center.x - sunPos.x).toDouble()
+        val wy = (center.y - sunPos.y).toDouble()
+
+        val a = 1.0
+        val b = 2.0 * (ux * wx + uy * wy)
+        val c = wx * wx + wy * wy - (radius * radius).toDouble()
+
+        val discriminant = b * b - 4.0 * a * c
+        if (discriminant >= 0.0) {
+            val sqrtD = kotlin.math.sqrt(discriminant)
+            val t1 = (-b + sqrtD) / (2.0 * a)
+            val t2 = (-b - sqrtD) / (2.0 * a)
+
+            // Pick the positive t that places the planet closest to the Sun's distance from Earth
+            val sunDist = kotlin.math.sqrt(wx * wx + wy * wy)
+            val t = if (t1 > 0 && t2 > 0) {
+                if (kotlin.math.abs(t1 - sunDist) < kotlin.math.abs(t2 - sunDist)) t1 else t2
+            } else if (t1 > 0) {
+                t1
+            } else if (t2 > 0) {
+                t2
+            } else {
+                t1
+            }
+            return Offset((center.x + ux * t).toFloat(), (center.y + uy * t).toFloat())
+        }
+        return sunPos
+    }
+
+    val mercPos = getRayCircleIntersection(center, sunPos, mercurySidereal, epicycleMercRadius)
+    val venusPos = getRayCircleIntersection(center, sunPos, venusSidereal, epicycleVenusRadius)
+
+    drawPlanetOrbWithLabel(R.drawable.planet_mercury, "Mercury", mercurySidereal, mercPos, Color.Green)
+    drawPlanetOrbWithLabel(R.drawable.planet_venus, "Venus", venusSidereal, venusPos, Color(0xFFE91E63))
 
     // 5. Draw Mars on dedicated Red Mars Orbit
     val marsPos = getPlanetPos(marsSidereal, orbitMars)
-    drawPlanetOrbWithLabel(R.drawable.planet_mars, "Mars", marsSidereal, marsPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_mars, "Mars", marsSidereal, marsPos, Color.Red)
 
     // 6. Draw Jupiter on dedicated Amber Jupiter Orbit
     val jupiterPos = getPlanetPos(jupiterSidereal, orbitJupiter)
-    drawPlanetOrbWithLabel(R.drawable.planet_jupiter, "Jupiter", jupiterSidereal, jupiterPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_jupiter, "Jupiter", jupiterSidereal, jupiterPos, Color(0xFFFF8F00))
 
     // 7. Draw Saturn on dedicated Indigo Saturn Orbit
     val saturnPos = getPlanetPos(saturnSidereal, orbitSaturn)
-    drawPlanetOrbWithLabel(R.drawable.planet_saturn, "Saturn", saturnSidereal, saturnPos)
+    drawPlanetOrbWithLabel(R.drawable.planet_saturn, "Saturn", saturnSidereal, saturnPos, Color(0xFF5C6BC0))
 
     // 8. Realistic 3D Earth Globe drawn ON TOP of center, cleanly masking radial line origins
     drawPlanetOrb(context, R.drawable.planet_earth, center, sizePx = earthSizePx)
