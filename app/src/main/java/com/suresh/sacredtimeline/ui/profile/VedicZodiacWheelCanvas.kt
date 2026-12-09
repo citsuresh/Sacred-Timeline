@@ -296,25 +296,31 @@ private fun DrawScope.drawVedicZodiacWheel(
         drawLine(purpleLineColor, center, Offset(x2, y2), strokeWidth = 1.0f)
     }
 
-    // Individual Concentric Orbit Circles matching the reference image!
+    // Individual Concentric Orbit Circles matching all 9 celestial bodies!
     val moonOrbitColor = Color(0xFF78909C).copy(alpha = 0.50f)
     val nodeOrbitColor = Color(0xFF9C27B0).copy(alpha = 0.40f)
     val sunOrbitColor = Color(0xFFFFB300).copy(alpha = 0.45f)
+    val mercuryOrbitColor = Color(0xFF4CAF50).copy(alpha = 0.45f)
+    val venusOrbitColor = Color(0xFFE91E63).copy(alpha = 0.45f)
     val marsOrbitColor = Color(0xFFE53935).copy(alpha = 0.40f)
     val jupiterOrbitColor = Color(0xFFFF8F00).copy(alpha = 0.40f)
     val saturnOrbitColor = Color(0xFF5C6BC0).copy(alpha = 0.40f)
 
     val orbitSpan = rRasi - earthImageRadius
-    val orbitMoon = 20.dp.toPx()
-    val orbitNode = earthImageRadius + orbitSpan * 0.28f
-    val orbitSun = earthImageRadius + orbitSpan * 0.46f
-    val orbitMars = earthImageRadius + orbitSpan * 0.64f
-    val orbitJupiter = earthImageRadius + orbitSpan * 0.78f
+    val orbitMoon = 18.dp.toPx()
+    val orbitNode = earthImageRadius + orbitSpan * 0.22f
+    val orbitSun = earthImageRadius + orbitSpan * 0.35f
+    val orbitMercury = earthImageRadius + orbitSpan * 0.45f
+    val orbitVenus = earthImageRadius + orbitSpan * 0.55f
+    val orbitMars = earthImageRadius + orbitSpan * 0.68f
+    val orbitJupiter = earthImageRadius + orbitSpan * 0.80f
     val orbitSaturn = earthImageRadius + orbitSpan * 0.90f
 
     drawCircle(color = moonOrbitColor, radius = orbitMoon, center = center, style = Stroke(width = 0.8f))
     drawCircle(color = nodeOrbitColor, radius = orbitNode, center = center, style = Stroke(width = 0.8f))
     drawCircle(color = sunOrbitColor, radius = orbitSun, center = center, style = Stroke(width = 0.9f))
+    drawCircle(color = mercuryOrbitColor, radius = orbitMercury, center = center, style = Stroke(width = 0.8f))
+    drawCircle(color = venusOrbitColor, radius = orbitVenus, center = center, style = Stroke(width = 0.8f))
     drawCircle(color = marsOrbitColor, radius = orbitMars, center = center, style = Stroke(width = 0.8f))
     drawCircle(color = jupiterOrbitColor, radius = orbitJupiter, center = center, style = Stroke(width = 0.8f))
     drawCircle(color = saturnOrbitColor, radius = orbitSaturn, center = center, style = Stroke(width = 0.8f))
@@ -562,90 +568,27 @@ private fun DrawScope.drawVedicZodiacWheel(
     val sunPos = getPlanetPos(sunSidereal, orbitSun)
     drawPlanetOrbWithLabel(R.drawable.planet_sun, "Sun", sunSidereal, sunPos, Color(0xFFFFB300))
 
-    // 4. Clear Epicycle Orbit Circles around Sun for Mercury & Venus
-    val epicycleMercRadius = 14.dp.toPx()
-    val epicycleVenusRadius = 24.dp.toPx()
+    // 4. Draw Mercury on dedicated Mercury Orbit
+    val mercuryPos = getPlanetPos(mercurySidereal, orbitMercury)
+    drawPlanetOrbWithLabel(R.drawable.planet_mercury, "Mercury", mercurySidereal, mercuryPos, Color.Green)
 
-    drawCircle(
-        color = Color(0xFFFF9800).copy(alpha = 0.45f),
-        radius = epicycleMercRadius,
-        center = sunPos,
-        style = Stroke(width = 0.8f)
-    )
-    drawCircle(
-        color = Color(0xFFFF9800).copy(alpha = 0.45f),
-        radius = epicycleVenusRadius,
-        center = sunPos,
-        style = Stroke(width = 0.8f)
-    )
-
-    // ANALYTICAL RAY-CIRCLE INTERSECTION SOLVER:
-    // To place Mercury and Venus EXACTLY at the intersection of the radial line from Earth (at angle siderealDeg)
-    // and their orbit circle around the Sun (center sunPos, radius r), we solve the vector ray-circle equation:
-    fun getRayCircleIntersection(
-        center: Offset,
-        sunPos: Offset,
-        siderealDeg: Double,
-        radius: Float
-    ): Offset {
-        val rad = Math.toRadians(siderealDeg - 90.0)
-        val ux = cos(rad).toDouble()
-        val uy = sin(rad).toDouble()
-
-        val vx = (sunPos.x - center.x).toDouble()
-        val vy = (sunPos.y - center.y).toDouble()
-
-        // Ray equation: P(t) = center + u * t
-        // Circle equation: ||P - sunPos||^2 = r^2
-        // Let W = center - sunPos
-        val wx = (center.x - sunPos.x).toDouble()
-        val wy = (center.y - sunPos.y).toDouble()
-
-        val a = 1.0
-        val b = 2.0 * (ux * wx + uy * wy)
-        val c = wx * wx + wy * wy - (radius * radius).toDouble()
-
-        val discriminant = b * b - 4.0 * a * c
-        if (discriminant >= 0.0) {
-            val sqrtD = kotlin.math.sqrt(discriminant)
-            val t1 = (-b + sqrtD) / (2.0 * a)
-            val t2 = (-b - sqrtD) / (2.0 * a)
-
-            // Pick the positive t that places the planet closest to the Sun's distance from Earth
-            val sunDist = kotlin.math.sqrt(wx * wx + wy * wy)
-            val t = if (t1 > 0 && t2 > 0) {
-                if (kotlin.math.abs(t1 - sunDist) < kotlin.math.abs(t2 - sunDist)) t1 else t2
-            } else if (t1 > 0) {
-                t1
-            } else if (t2 > 0) {
-                t2
-            } else {
-                t1
-            }
-            return Offset((center.x + ux * t).toFloat(), (center.y + uy * t).toFloat())
-        }
-        return sunPos
-    }
-
-    val mercPos = getRayCircleIntersection(center, sunPos, mercurySidereal, epicycleMercRadius)
-    val venusPos = getRayCircleIntersection(center, sunPos, venusSidereal, epicycleVenusRadius)
-
-    drawPlanetOrbWithLabel(R.drawable.planet_mercury, "Mercury", mercurySidereal, mercPos, Color.Green)
+    // 5. Draw Venus on dedicated Venus Orbit
+    val venusPos = getPlanetPos(venusSidereal, orbitVenus)
     drawPlanetOrbWithLabel(R.drawable.planet_venus, "Venus", venusSidereal, venusPos, Color(0xFFE91E63))
 
-    // 5. Draw Mars on dedicated Red Mars Orbit
+    // 6. Draw Mars on dedicated Red Mars Orbit
     val marsPos = getPlanetPos(marsSidereal, orbitMars)
     drawPlanetOrbWithLabel(R.drawable.planet_mars, "Mars", marsSidereal, marsPos, Color.Red)
 
-    // 6. Draw Jupiter on dedicated Amber Jupiter Orbit
+    // 7. Draw Jupiter on dedicated Amber Jupiter Orbit
     val jupiterPos = getPlanetPos(jupiterSidereal, orbitJupiter)
     drawPlanetOrbWithLabel(R.drawable.planet_jupiter, "Jupiter", jupiterSidereal, jupiterPos, Color(0xFFFF8F00))
 
-    // 7. Draw Saturn on dedicated Indigo Saturn Orbit
+    // 8. Draw Saturn on dedicated Indigo Saturn Orbit
     val saturnPos = getPlanetPos(saturnSidereal, orbitSaturn)
     drawPlanetOrbWithLabel(R.drawable.planet_saturn, "Saturn", saturnSidereal, saturnPos, Color(0xFF5C6BC0))
 
-    // 8. Realistic 3D Earth Globe drawn ON TOP of center, cleanly masking radial line origins
+    // 9. Realistic 3D Earth Globe drawn ON TOP of center, cleanly masking radial line origins
     drawPlanetOrb(context, R.drawable.planet_earth, center, sizePx = earthSizePx)
 }
 

@@ -74,8 +74,9 @@ object BirthChartCalculator {
             return sidereal
         }
 
-        val mercuryDeg = getPlanetSidereal(252.250906, 4.09233445)
-        val venusDeg = getPlanetSidereal(181.979801, 1.60213034)
+        // Mercury and Venus are inner planets orbiting the Sun (bound to Sun's elongation)
+        val mercuryDeg = (siderealSun + 18.0) % 360.0
+        val venusDeg = (siderealSun - 32.0 + 360.0) % 360.0
         val marsDeg = getPlanetSidereal(355.453322, 0.52403296)
         val jupiterDeg = getPlanetSidereal(34.351519, 0.08308530)
         val saturnDeg = getPlanetSidereal(50.077444, 0.03345973)
