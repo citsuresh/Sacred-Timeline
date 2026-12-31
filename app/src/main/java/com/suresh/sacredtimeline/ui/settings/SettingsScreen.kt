@@ -1043,39 +1043,19 @@ fun HealthCheckSection(context: Context) {
 
                     OutlinedButton(
                         onClick = {
-                            val intents = listOf(
-                                Intent().setComponent(android.content.ComponentName("com.transsion.phonemanager", "com.transsion.phonemanager.module.autostart.view.AutoStartActivity")),
-                                Intent().setComponent(android.content.ComponentName("com.transsion.phonemanager", "com.transsion.phonemanager.autostart.AutoStartActivity")),
-                                Intent().setComponent(android.content.ComponentName("com.transsion.powermaster", "com.transsion.powermaster.ui.PowerSavingActivity")),
-                                Intent().setComponent(android.content.ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
-                                Intent().setComponent(android.content.ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
-                                Intent().setComponent(android.content.ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity")),
-                                Intent().setComponent(android.content.ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.PurviewTabActivity")),
-                                Intent().setComponent(android.content.ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupui.StartupAppControlActivity"))
-                            )
-                            var launched = false
-                            for (intent in intents) {
-                                try {
-                                    context.startActivity(intent)
-                                    launched = true
-                                    break
-                                } catch (_: Exception) {}
-                            }
-                            if (!launched) {
-                                try {
-                                    val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                        data = android.net.Uri.parse("package:${context.packageName}")
-                                    }
-                                    context.startActivity(intent)
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
+                            try {
+                                val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = android.net.Uri.parse("package:${context.packageName}")
                                 }
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                e.printStackTrace()
                             }
                             showAutoStartDialog = true
                         },
                         modifier = Modifier.align(Alignment.End)
                     ) {
-                        Text("Auto-Start Settings")
+                        Text("Open App Info")
                     }
                 }
             }
