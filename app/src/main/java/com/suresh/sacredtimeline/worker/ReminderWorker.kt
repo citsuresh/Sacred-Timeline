@@ -149,12 +149,12 @@ class ReminderWorker(
             }
 
             val inputData = workDataOf(
-                KEY_REMINDER_ID to reminder.id,
-                KEY_EVENT_TITLE to reminder.eventTitle,
-                KEY_EVENT_CATEGORY to reminder.eventCategory,
-                KEY_EVENT_DATE to reminder.eventDate.toString(),
-                KEY_TIME_DISPLAY to reminder.timeDisplay,
-                KEY_REMINDER_TYPE to reminder.reminderType.name
+                KEY_REMINDER_ID to targetReminder.id,
+                KEY_EVENT_TITLE to targetReminder.eventTitle,
+                KEY_EVENT_CATEGORY to targetReminder.eventCategory,
+                KEY_EVENT_DATE to targetReminder.eventDate.toString(),
+                KEY_TIME_DISPLAY to targetReminder.timeDisplay,
+                KEY_REMINDER_TYPE to targetReminder.reminderType.name
             )
 
             val workRequest = OneTimeWorkRequestBuilder<ReminderWorker>()
@@ -163,13 +163,13 @@ class ReminderWorker(
                 .build()
 
             WorkManager.getInstance(context).enqueueUniqueWork(
-                "reminder_${reminder.id}",
+                "reminder_${targetReminder.id}",
                 ExistingWorkPolicy.REPLACE,
                 workRequest
             )
             // Also schedule exact AlarmManager via ReminderReceiver for 100% reliability when app is closed
-            ReminderReceiver.scheduleReminder(context, reminder)
-            Log.d("ReminderWorker", "Scheduled WorkManager & AlarmManager reminder '${reminder.eventTitle}' with delay ${delayMillis}ms")
+            ReminderReceiver.scheduleReminder(context, targetReminder)
+            Log.d("ReminderWorker", "Scheduled WorkManager & AlarmManager reminder '${targetReminder.eventTitle}' with delay ${delayMillis}ms")
         }
 
         fun cancelReminder(context: Context, reminderId: String) {

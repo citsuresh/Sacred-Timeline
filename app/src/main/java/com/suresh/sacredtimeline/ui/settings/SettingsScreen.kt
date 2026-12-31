@@ -18,6 +18,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.PowerManager
+import android.app.AlarmManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -192,6 +196,8 @@ fun SettingsScreen(
                     )
                 }
             }
+
+
 
             // Scoring & Power Meter
             item {
@@ -933,6 +939,143 @@ fun HealthCheckSection(context: Context) {
                                 Text(stringResource(R.string.btn_stop))
                             }
                         }
+                    }
+                }
+            }
+
+            // 3. Background Startup & Reliability Card
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(text = "Startup & Background Reliability", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+
+                    val powerManager = remember { context.getSystemService(Context.POWER_SERVICE) as? PowerManager }
+                    val isIgnoringBattery = remember(powerManager) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
+                        } else true
+                    }
+                    val alarmManager = remember { context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager }
+                    val canScheduleExact = remember(alarmManager) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            alarmManager?.canScheduleExactAlarms() == true
+                        } else true
+                    }
+
+                    Text(
+                        text = if (isIgnoringBattery) "Battery Optimization: Allowed\n(Background running enabled)" else "Battery Optimization: Restricted\n(Tap Configure Battery below)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isIgnoringBattery) CompatibilityFavorable else CompatibilityConflicting,
+                        softWrap = true,
+                        maxLines = Int.MAX_VALUE
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                val intent = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                                try {
+                                    val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        data = android.net.Uri.parse("package:${context.packageName}")
+                                    }
+                                    context.startActivity(intent)
+                                } catch (ex: Exception) {
+                                    ex.printStackTrace()
+                                    android.widget.Toast.makeText(context, "Unable to open battery settings.", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text("Configure Battery")
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (canScheduleExact) "Exact Alarms: Granted\n(Timely notifications enabled)" else "Exact Alarms: Restricted\n(Tap Grant Exact Alarms below)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (canScheduleExact) CompatibilityFavorable else CompatibilityConflicting,
+                        softWrap = true,
+                        maxLines = Int.MAX_VALUE
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    val intent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                        data = android.net.Uri.parse("package:${context.packageName}")
+                                    }
+                                    context.startActivity(intent)
+                                }
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text("Grant Exact Alarms")
+                    }
+
+                    var showAutoStartDialog by remember { mutableStateOf(false) }
+                    if (showAutoStartDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showAutoStartDialog = false },
+                            title = { Text("Tecno HiOS Background Guide") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("On Tecno devices (HiOS / Android 14):")
+                                    Text("1. Tap Configure Battery above and set battery usage to Unrestricted.")
+                                    Text("2. Open Recent Apps, and lock Sacred Timeline in memory (pull down on the app card).")
+                                    Text("This ensures your reminders and notifications are never put to sleep.")
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { showAutoStartDialog = false }) {
+                                    Text("Got it")
+                                }
+                            }
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            val intents = listOf(
+                                Intent().setComponent(android.content.ComponentName("com.transsion.phonemanager", "com.transsion.phonemanager.module.autostart.view.AutoStartActivity")),
+                                Intent().setComponent(android.content.ComponentName("com.transsion.phonemanager", "com.transsion.phonemanager.autostart.AutoStartActivity")),
+                                Intent().setComponent(android.content.ComponentName("com.transsion.powermaster", "com.transsion.powermaster.ui.PowerSavingActivity")),
+                                Intent().setComponent(android.content.ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
+                                Intent().setComponent(android.content.ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
+                                Intent().setComponent(android.content.ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity")),
+                                Intent().setComponent(android.content.ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.PurviewTabActivity")),
+                                Intent().setComponent(android.content.ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupui.StartupAppControlActivity"))
+                            )
+                            var launched = false
+                            for (intent in intents) {
+                                try {
+                                    context.startActivity(intent)
+                                    launched = true
+                                    break
+                                } catch (_: Exception) {}
+                            }
+                            if (!launched) {
+                                try {
+                                    val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        data = android.net.Uri.parse("package:${context.packageName}")
+                                    }
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            showAutoStartDialog = true
+                        },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text("Auto-Start Settings")
                     }
                 }
             }

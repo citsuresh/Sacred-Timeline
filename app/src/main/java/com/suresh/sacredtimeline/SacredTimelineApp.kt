@@ -26,6 +26,19 @@ class SacredTimelineApp : Application() {
         // Pre-create exact 1-to-1 notification channels on app startup
         createAllNotificationChannels(this)
 
+        // Reschedule all enabled reminders on app startup
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val remindersRepo = com.suresh.sacredtimeline.data.RemindersRepository(applicationContext)
+                val enabledReminders = remindersRepo.getAllReminders().filter { it.isEnabled }
+                enabledReminders.forEach { reminder ->
+                    com.suresh.sacredtimeline.worker.ReminderWorker.scheduleReminder(applicationContext, reminder)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
         // Pre-warm cache for today on app startup so widgets load instantly with 0ms delay
         CoroutineScope(Dispatchers.IO).launch {
             try {
