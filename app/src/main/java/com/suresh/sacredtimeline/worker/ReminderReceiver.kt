@@ -45,9 +45,14 @@ class ReminderReceiver : BroadcastReceiver() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            var triggerMillis = reminder.triggerTime.toEpochMilli()
+            val triggerMillis = reminder.triggerTime.toEpochMilli()
             if (triggerMillis <= System.currentTimeMillis()) {
-                triggerMillis = System.currentTimeMillis() + 3000L // Instant test trigger if time is in past
+                if (reminder.isRecurring) {
+                    ReminderWorker.scheduleReminder(context, reminder)
+                    return
+                } else {
+                    return // Do not schedule past non-recurring reminders
+                }
             }
 
             Log.d("ReminderReceiver", "Scheduling reminder '${reminder.eventTitle}' for triggerMillis=$triggerMillis (now=${System.currentTimeMillis()})")
