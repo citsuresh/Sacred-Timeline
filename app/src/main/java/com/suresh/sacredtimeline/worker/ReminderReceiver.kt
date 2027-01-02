@@ -116,12 +116,14 @@ class ReminderReceiver : BroadcastReceiver() {
             .setContentIntent(pendingIntent)
             .build()
 
-        try {
-            NotificationManagerCompat.from(context).notify(reminderId.hashCode(), notification)
+        if (!ReminderWorker.shouldSkipDuplicateNotification(context, reminderId, eventDate)) {
+            try {
+                NotificationManagerCompat.from(context).notify(reminderId.hashCode(), notification)
             Log.d("ReminderReceiver", "Notification posted successfully for $eventTitle")
-        } catch (e: SecurityException) {
-            e.printStackTrace()
-            Log.e("ReminderReceiver", "SecurityException posting notification", e)
+            } catch (e: SecurityException) {
+                e.printStackTrace()
+                Log.e("ReminderReceiver", "SecurityException posting notification", e)
+            }
         }
 
         val repo = RemindersRepository(context)

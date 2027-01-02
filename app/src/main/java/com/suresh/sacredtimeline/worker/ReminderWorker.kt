@@ -93,8 +93,8 @@ class ReminderWorker(
                             for (i in 1..35) {
                                 val testDate = today.plusDays(i.toLong())
                                 try {
-                                    com.suresh.sacredtimeline.logic.LunarCalendarUtils.getMoonRasiInfo(testDate)
-                                    if (targetReminder.eventTitle.contains("Chandrashtamam", ignoreCase = true)) {
+                                    val rasis = com.suresh.sacredtimeline.logic.LunarCalendarUtils.getMoonRasiInfo(testDate)
+                                    if (rasis.any { targetReminder.eventTitle.contains(context.getString(it.resId), ignoreCase = true) }) {
                                         foundDate = testDate
                                         break
                                     }
@@ -177,6 +177,30 @@ class ReminderWorker(
             ReminderReceiver.cancelReminder(context, reminderId)
             Log.d("ReminderWorker", "Cancelled WorkManager & AlarmManager reminder $reminderId")
         }
+
+        private const val DEDUP_PREFS_NAME = "reminder_dedup_prefs"
+        private const val DEDUP_WINDOW_MS = 12 * 60 * 60 * 1000L // 12 hours
+
+        /**
+         * Returns true if a notification for [reminderId] and [eventDateStr] was already posted
+         * within [DEDUP_WINDOW_MS], preventing duplicate notifications from WorkManager and AlarmManager.
+         */
+        @Synchronized
+        fun shouldSkipDuplicateNotification(
+            context: Context,
+            reminderId: String,
+            eventDateStr: String
+        ): Boolean {
+            val prefs = context.getSharedPreferences(DEDUP_PREFS_NAME, Context.MODE_PRIVATE)
+            val key = "${reminderId}_$eventDateStr"
+            val now = System.currentTimeMillis()
+            val lastNotified = prefs.getLong(key, 0L)
+            if (lastNotified > 0L && (now - lastNotified) < DEDUP_WINDOW_MS) {
+                return true
+            }
+            prefs.edit().putLong(key, now).apply()
+            return false
+        }
     }
 
     override suspend fun doWork(): Result {
@@ -240,18 +264,20 @@ class ReminderWorker(
             .setContentText(contentText)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setOngoing(true)
-            .setAutoCancel(false)
+            .setOngoing(false)
+            .setAutoCancel(true)
             .setColor(colorInt)
             .setContentIntent(pendingIntent)
             .build()
 
-        try {
-            NotificationManagerCompat.from(context).notify(reminderId.hashCode(), notification)
+        if (!shouldSkipDuplicateNotification(context, reminderId, eventDateStr)) {
+            try {
+                NotificationManagerCompat.from(context).notify(reminderId.hashCode(), notification)
             Log.d("ReminderWorker", "Notification posted successfully for $eventTitle")
-        } catch (e: SecurityException) {
-            e.printStackTrace()
-            Log.e("ReminderWorker", "SecurityException posting notification", e)
+            } catch (e: SecurityException) {
+                e.printStackTrace()
+                Log.e("ReminderWorker", "SecurityException posting notification", e)
+            }
         }
 
         // Handle recurring
